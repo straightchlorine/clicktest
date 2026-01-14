@@ -34,8 +34,12 @@ class SessionService:
         return session
 
     async def get_session(self, session_id: str) -> Session | None:
-        """Get session by ID."""
-        stmt = select(Session).where(Session.id == session_id)
+        """Get session by ID with eager-loaded messages."""
+        from sqlalchemy.orm import selectinload
+
+        stmt = (
+            select(Session).where(Session.id == session_id).options(selectinload(Session.messages))
+        )
         result = await self.db.execute(stmt)
         return result.scalar_one_or_none()
 
