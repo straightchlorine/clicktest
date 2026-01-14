@@ -100,6 +100,20 @@ class SessionService:
         await self.db.commit()
         return True
 
+    async def get_message(self, message_id: str) -> "Message | None":
+        """Get message by ID with eager-loaded tool calls."""
+        from sqlalchemy.orm import selectinload
+
+        from app.models.message import Message
+
+        stmt = (
+            select(Message)
+            .where(Message.id == message_id)
+            .options(selectinload(Message.tool_calls))
+        )
+        result = await self.db.execute(stmt)
+        return result.scalar_one_or_none()
+
     async def get_session_messages(
         self,
         session_id: str,
