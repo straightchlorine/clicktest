@@ -1,8 +1,9 @@
 # Computer Use Backend - FastAPI Implementation
 
-**Author:** [Piotr Krzysztof Lis]
+**Author:** [Piotr Krzysztof Lis](https://www.linkedin.com/in/straightchlorine/)
+**Demo:** [drive](https://drive.google.com/file/d/1G8wqhA03_S4NfpeNj6OrUAHf8fvNeK8Q/view?usp=sharing)
 
-AFastAPI backend for Claude Computer Use with real-time streaming, concurrent session management, and persistent chat history.
+FastAPI backend for Claude Computer Use with real-time streaming, concurrent session management, and persistent chat history.
 
 ## What Works
 
