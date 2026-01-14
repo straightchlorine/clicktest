@@ -1,70 +1,149 @@
-# Claude Quickstarts
+# Computer Use Backend - FastAPI Implementation
 
-Claude Quickstarts is a collection of projects designed to help developers quickly get started with building  applications using the Claude API. Each quickstart provides a foundation that you can easily build upon and customize for your specific needs.
+**Author:** [Piotr Krzysztof Lis]
 
-## Getting Started
+AFastAPI backend for Claude Computer Use with real-time streaming, concurrent session management, and persistent chat history.
 
-To use these quickstarts, you'll need an Claude API key. If you don't have one yet, you can sign up for free at [console.anthropic.com](https://console.anthropic.com).
+## What Works
 
-## Available Quickstarts
+- RESTful API with streaming (SSE) for real-time agent responses
+- Concurrent session handling - handling race conditions, fully parallelized
+- Database persistence - SQLite with async SQLAlchemy (changing `database.py` to PostgreSQL would probably work without any problems)
+- OpenAPI docs (Swagger UI) at `/docs`
+- Docker ready
+- test suite with concurrent scenario testing
 
-### Customer Support Agent
+## Quick Start
 
-A customer support agent powered by Claude. This project demonstrates how to leverage Claude's natural language understanding and generation capabilities to create an AI-assisted customer support system with access to a knowledge base.
+### Backend
 
-[Go to Customer Support Agent Quickstart](./customer-support-agent)
+```bash
+cd backend
 
-### Financial Data Analyst
+# Install & run
+pip install -r requirements.txt
+python run.py
 
-A financial data analyst powered by Claude. This project demonstrates how to leverage Claude's capabilities with interactive data visualization to analyze financial data via chat.
+# Test
+pytest tests/ -v
 
-[Go to Financial Data Analyst Quickstart](./financial-data-analyst)
+# Open http://localhost:8000/docs
+```
 
-### Computer Use Demo
+### Docker
 
-An environment and tools that Claude can use to control a desktop computer. This project demonstrates how to leverage the computer use capabilities of Claude, including support for the latest `computer_use_20251124` tool version with zoom actions.
+```bash
+# Full stack
+docker-compose up --build
 
-[Go to Computer Use Demo Quickstart](./computer-use-demo)
+# Backend only
+cd backend
+docker build -t computer-use-backend:local .
+docker run -e ANTHROPIC_API_KEY=$ANTHROPIC_API_KEY -p 8000:8000 computer-use-backend:local
+```
 
-### Browser Tools API Demo
+## API Endpoints
 
-A complete reference implementation for browser automation powered by Claude. This project demonstrates how to leverage Claude's browser tools API for web interaction, including navigation, DOM inspection, and form manipulation using Playwright.
+```bash
+# Sessions
+POST   /api/sessions                    # Create session
+GET    /api/sessions                    # List all
+GET    /api/sessions/{id}              # Get one
+PATCH  /api/sessions/{id}              # Update
+DELETE /api/sessions/{id}              # Delete
 
-[Go to Browser Tools API Demo Quickstart](./browser-tools-api-demo)
+# Messages (Non-streaming)
+POST   /api/sessions/{id}/messages     # Send message
+GET    /api/sessions/{id}/messages     # Get history
 
-### Autonomous Coding Agent
+# Messages (Streaming with SSE)
+POST   /api/sessions/{id}/messages/stream  # Stream agent response
+```
 
-An autonomous coding agent powered by the Claude Agent SDK. This project demonstrates a two-agent pattern (initializer + coding agent) that can build complete applications over multiple sessions, with progress persisted via git and a feature list that the agent works through incrementally.
+## Testing Concurrent Sessions
 
-[Go to Autonomous Coding Agent Quickstart](./autonomous-coding)
+The critical requirement: **parallel execution, not queuing**.
 
-## General Usage
+```bash
+cd backend
+pytest tests/test_concurrent.py -v
 
-Each quickstart project comes with its own README and setup instructions. Generally, you'll follow these steps:
+# Key tests:
+# test_concurrent_multiple_sessions_parallel_writes - 2+ sessions in parallel
+# test_high_concurrency_stress - 50+ ops per session
+```
 
-1. Clone this repository
-2. Navigate to the specific quickstart directory
-3. Install the required dependencies
-4. Set up your Claude API key as an environment variable
-5. Run the quickstart application
+## Project Structure
 
-## Explore Further
+```
+backend/
+├── app/
+│   ├── agents/         # Agent loop + computer use integration
+│   ├── api/            # FastAPI routes (sessions, messages)
+│   ├── models/         # SQLAlchemy models
+│   ├── schemas/        # Pydantic request/response schemas
+│   ├── services/       # Business logic
+│   ├── config.py       # Settings (model, API key, etc)
+│   ├── database.py     # SQLAlchemy + async session
+│   └── main.py         # FastAPI app factory
+├── tests/              # 40+ tests (unit + integration + concurrent)
+├── run.py              # Dev server entry
+└── requirements.txt
+```
 
-To deepen your understanding of working with Claude and the Claude API, check out these resources:
+## Environment Variables
 
-- [Claude API Documentation](https://docs.claude.com)
-- [Claude Cookbooks](https://github.com/anthropics/claude-cookbooks) - A collection of code snippets and guides for common tasks
-- [Claude API Fundamentals Course](https://github.com/anthropics/courses/tree/master/anthropic_api_fundamentals)
+```bash
+ANTHROPIC_API_KEY=sk-ant-...
+DEBUG=false
+DATABASE_URL=sqlite+aiosqlite:///computer_use.db
+API_PORT=8000
+WIDTH=1920          # VNC desktop width (supports concurrent tasks side-by-side)
+HEIGHT=1080         # VNC desktop height
+```
 
-## Contributing
+## Streaming Example
 
-We welcome contributions to the Claude Quickstarts repository! If you have ideas for new quickstart projects or improvements to existing ones, please open an issue or submit a pull request.
+```bash
+curl -X POST http://localhost:8000/api/sessions/{id}/messages/stream \
+  -H "Content-Type: application/json" \
+  -d '{"content": "Search weather in Dubai"}' \
+  --no-buffer
 
-## Community and Support
+# Streams JSON events in real-time:
+# data: {"type": "message_created", ...}
+# data: {"type": "message_started", ...}
+# data: {"type": "tool_use", ...}
+# data: {"type": "tool_result", ...}
+# data: {"type": "message_completed", ...}
+```
 
-- Join our [Anthropic Discord community](https://www.anthropic.com/discord) for discussions and support
-- Check out the [Anthropic support documentation](https://support.anthropic.com) for additional help
+## CI/CD Ready
+
+Pretty simple GitHub actions workflows - helpful nevertheless - especially the coverage.
+
+```bash
+# Type check
+pyright app/
+
+# Format check
+ruff format --check app/ tests/
+
+# Lint
+ruff check app/ tests/
+
+# Test coverage (81%)
+pytest tests/ --cov=app --cov-report=term-missing
+```
+
+## Production Deployment
+
+See `backend/README.md` for detailed deployment instructions with Gunicorn + Nginx.
+
+## Computer Use Demo
+
+See `computer-use-demo/README.md` for instructions on using the original Computer Use agent loop. This backend integrates with the `sampling_loop` and tool collection from that repo.
 
 ## License
 
-This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
+MIT

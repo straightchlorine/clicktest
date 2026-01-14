@@ -1,46 +1,36 @@
-version: "3.8"
-
 services:
-  # Computer Use Agent with Virtual Desktop
-  computer-use-agent:
+  # Unified Computer Use Agent + Backend
+  agent-backend:
     build:
-      context: ./computer-use-demo
-      dockerfile: Dockerfile
+      context: .
+      dockerfile: ./computer-use-demo/Dockerfile
     environment:
       - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY}
-      - WIDTH=1024
-      - HEIGHT=768
+      - WIDTH=1920
+      - HEIGHT=1080
+      - DEBUG=true
+      - DATABASE_URL=sqlite+aiosqlite:////home/computeruse/backend/computer_use.db
+      - VNC_HOST=localhost
+      - VNC_PORT=5900
+      - NOVNC_HOST=localhost
+      - NOVNC_PORT=6080
     ports:
       - "5900:5900"    # VNC
       - "6080:6080"    # noVNC web interface
-      - "8501:8501"    # Streamlit (for reference, not in production)
+      - "8000:8000"    # FastAPI backend
       - "8080:8080"    # HTTP server
     volumes:
-      - ./computer-use-demo/computer_use_demo:/home/computeruse/computer_use_demo
+      - computer-use-files:/home/computeruse/files
+      - computer-use-db:/home/computeruse/backend
       - $HOME/.anthropic:/home/computeruse/.anthropic
     networks:
       - computer-use
-
-  # FastAPI Backend
-  backend:
-    build:
-      context: ./backend
-      dockerfile: Dockerfile
-    environment:
-      - DEBUG=true
-      - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY}
-      - DATABASE_URL=sqlite+aiosqlite:///./computer_use.db
-      - VNC_HOST=computer-use-agent
-      - VNC_PORT=5900
-    ports:
-      - "8000:8000"
-    volumes:
-      - ./backend:/app
-      - computer-use-db:/app
-    depends_on:
-      - computer-use-agent
-    networks:
-      - computer-use
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
 
 networks:
   computer-use:
@@ -48,3 +38,4 @@ networks:
 
 volumes:
   computer-use-db:
+  computer-use-files:
