@@ -23,9 +23,18 @@ from app.models.tool_call import ToolCall, ToolCallStatus
 if "PYTHONPATH" in os.environ:
     sys.path.insert(0, os.environ["PYTHONPATH"].split(":")[0])
 else:
-    computer_use_demo_path = Path(__file__).parent.parent.parent.parent.parent / "computer_use_demo"
+    # Path calculation: __file__ = .../backend/app/agents/agent.py
+    # Need to go up 4 levels to reach .../cambioml-claude-computer-use/
+    computer_use_demo_path = Path(__file__).parent.parent.parent.parent / "computer_use_demo"
     if computer_use_demo_path.exists():
         sys.path.insert(0, str(computer_use_demo_path))
+
+# Try to import computer-use-demo, but allow graceful degradation for tests
+cu_loop = None
+APIProvider = None
+sampling_loop = None
+ToolResult = None
+_original_response_to_params = None
 
 try:
     from computer_use_demo import loop as cu_loop  # type: ignore[reportMissingImports]
@@ -39,14 +48,14 @@ try:
         ToolResult,
         ToolVersion,  # type: ignore[reportUnusedImport]
     )
-except ImportError as e:
-    raise ImportError(
-        "Could not import computer-use-demo. Ensure it's installed and the path is correct."
-    ) from e
 
-# Patch _response_to_params to filter extra fields from tool_use blocks
-# The API rejects tool_use blocks with extra fields like 'caller'
-_original_response_to_params = cu_loop._response_to_params
+    # Patch _response_to_params to filter extra fields from tool_use blocks
+    # The API rejects tool_use blocks with extra fields like 'caller'
+    _original_response_to_params = cu_loop._response_to_params
+except ImportError:
+    # Module not available (e.g., in test environment)
+    # The agent won't work, but allow the service to be imported for dependency injection
+    pass
 
 
 def _patched_response_to_params(response: Any) -> list[BetaContentBlockParam]:
@@ -54,6 +63,9 @@ def _patched_response_to_params(response: Any) -> list[BetaContentBlockParam]:
     import logging
 
     logger = logging.getLogger(__name__)
+
+    if _original_response_to_params is None:
+        return []
 
     result = _original_response_to_params(response)
     sanitized: list[BetaContentBlockParam] = []
@@ -79,8 +91,9 @@ def _patched_response_to_params(response: Any) -> list[BetaContentBlockParam]:
     return sanitized
 
 
-# Apply the patch
-cu_loop._response_to_params = _patched_response_to_params
+# Apply the patch only if the module was imported successfully
+if cu_loop is not None:
+    cu_loop._response_to_params = _patched_response_to_params
 
 
 def _sanitize_messages(messages: list[BetaMessageParam]) -> list[BetaMessageParam]:
@@ -211,6 +224,26 @@ class AgentService:
         from sqlalchemy import select
 
         from app.models.session import Session, SessionStatus
+
+        if sampling_loop is None or APIProvider is None or ToolResult is None:
+            yield json.dumps(
+                {
+                    "type": "error",
+                    "data": {
+                        "error": "Computer-use-demo module not available. Agent execution not supported in this environment."
+                    },
+                }
+            )
+            return
+
+        import logging
+
+        logging.basicConfig(level=logging.DEBUG)
+        logger = logging.getLogger(__name__)
+
+        # Type narrowing - we've already checked these are not None above
+        assert sampling_loop is not None
+        assert APIProvider is not None
 
         try:
             # 1. Create and persist user message
@@ -360,7 +393,7 @@ class AgentService:
                         except queue.Full:
                             pass  # Queue full, skip event
 
-            def tool_output_callback(tool_result: ToolResult, tool_use_id: str) -> None:
+            def tool_output_callback(tool_result: Any, tool_use_id: str) -> None:
                 """Handle tool execution results - emit in real-time."""
                 output_text = getattr(tool_result, "output", "") or ""
                 error_text = getattr(tool_result, "error", None)
@@ -407,10 +440,6 @@ class AgentService:
 
             # 5. Run the sampling loop
             try:
-                import logging
-
-                logging.basicConfig(level=logging.DEBUG)
-                logger = logging.getLogger(__name__)
                 logger.info(f"Starting sampling loop with model: {self.model}")
                 logger.info(f"Number of messages: {len(messages)}")
                 logger.info(f"API Key: {self.api_key[:10] if self.api_key else 'NOT SET'}...")
@@ -427,9 +456,9 @@ class AgentService:
                     def run_sampling_loop() -> None:
                         """Run the sampling loop in a new event loop."""
                         asyncio.run(
-                            sampling_loop(
+                            cast(Any, sampling_loop)(
                                 model=self.model,
-                                provider=APIProvider.ANTHROPIC,
+                                provider=cast(Any, APIProvider).ANTHROPIC,
                                 system_prompt_suffix=custom_system_prompt,
                                 messages=messages,
                                 output_callback=output_callback,

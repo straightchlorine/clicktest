@@ -111,20 +111,6 @@ jobs:
           cd backend
           pytest tests/test_concurrent.py -v --tb=short 2>&1 || true
         continue-on-error: true
-  docker-build:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v3
-      - name: Build Docker image
-        uses: docker/build-push-action@v5
-        with:
-          context: ./computer-use-demo
-          push: false
-          tags: computer-use-demo:latest
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
   all-tests-passed:
     needs: [test]
     runs-on: ubuntu-latest

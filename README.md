@@ -98,6 +98,8 @@ ANTHROPIC_API_KEY=sk-ant-...
 DEBUG=false
 DATABASE_URL=sqlite+aiosqlite:///computer_use.db
 API_PORT=8000
+WIDTH=1920          # VNC desktop width (supports concurrent tasks side-by-side)
+HEIGHT=1080         # VNC desktop height
 ```
 
 ## Streaming Example

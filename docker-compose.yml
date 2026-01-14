@@ -6,8 +6,8 @@ services:
       dockerfile: ./computer-use-demo/Dockerfile
     environment:
       - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY}
-      - WIDTH=1024
-      - HEIGHT=768
+      - WIDTH=1920
+      - HEIGHT=1080
       - DEBUG=true
       - DATABASE_URL=sqlite+aiosqlite:////home/computeruse/backend/computer_use.db
       - VNC_HOST=localhost
