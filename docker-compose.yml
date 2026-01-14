@@ -18,8 +18,15 @@ services:
     volumes:
       - ./computer-use-demo/computer_use_demo:/home/computeruse/computer_use_demo
       - $HOME/.anthropic:/home/computeruse/.anthropic
+      - computer-use-files:/home/computeruse/files
     networks:
       - computer-use
+    healthcheck:
+      test: ["CMD", "netstat", "-tuln", "|", "grep", ":6080"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+      start_period: 15s
 
   # FastAPI Backend
   backend:
@@ -32,15 +39,25 @@ services:
       - DATABASE_URL=sqlite+aiosqlite:///./computer_use.db
       - VNC_HOST=computer-use-agent
       - VNC_PORT=5900
+      - NOVNC_HOST=computer-use-agent
+      - NOVNC_PORT=6080
     ports:
       - "8000:8000"
     volumes:
       - ./backend:/app
       - computer-use-db:/app
+      - computer-use-files:/app/files
     depends_on:
-      - computer-use-agent
+      computer-use-agent:
+        condition: service_healthy
     networks:
       - computer-use
+    healthcheck:
+      test: ["CMD", "python", "-c", "import requests; requests.get('http://localhost:8000/health')"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
 
 networks:
   computer-use:
@@ -48,3 +65,4 @@ networks:
 
 volumes:
   computer-use-db:
+  computer-use-files:

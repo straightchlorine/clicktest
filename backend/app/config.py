@@ -30,6 +30,13 @@ class Settings(BaseSettings):
     vnc_host: str = "localhost"
     vnc_port: int = 5900
 
+    # noVNC Web Interface
+    novnc_host: str = "localhost"
+    novnc_port: int = 6080
+
+    # File Management
+    files_directory: str = "/app/files"
+
     # Anthropic API
     anthropic_api_key: Optional[str] = None
     anthropic_default_model: str = "claude-haiku-4-5-20251001"
