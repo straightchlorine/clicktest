@@ -15,3 +15,8 @@ useLibraryCodeForTypes = false
 pythonVersion = "3.11"
 venvPath = "."
 venv = ".venv"
+# Ignore unknown types from computer-use-demo (dynamically added to sys.path)
+reportUnknownVariableType = false
+reportUnknownArgumentType = false
+reportUnknownMemberType = false
+reportUnknownParameterType = false
