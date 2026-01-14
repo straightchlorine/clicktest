@@ -1,11 +1,15 @@
 """Message and agent interaction endpoints."""
 
+from datetime import datetime, timezone
+from uuid import uuid4
+
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import StreamingResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.agents import AgentService
 from app.database import get_session
+from app.models.message import Message
 from app.schemas.message import MessageCreate, MessageResponse
 from app.services.session import SessionService
 
@@ -26,21 +30,16 @@ async def send_message(
         raise HTTPException(status_code=404, detail="Session not found")
 
     # For now, just persist the message
-    # Full agent integration will follow in streaming version
-    from uuid import uuid4
-
-    from app.models.message import Message
-
     user_msg = Message(
         id=str(uuid4()),
         session_id=session_id,
         role="user",
         content=data.content,
         thinking_content=data.thinking_content,
+        created_at=datetime.now(timezone.utc),
     )
     db.add(user_msg)
     await db.commit()
-    await db.refresh(user_msg)
 
     return MessageResponse.model_validate(user_msg)
 

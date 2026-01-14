@@ -1,8 +1,6 @@
 """Computer Use Agent integration service."""
 
 import json
-
-# Import from computer-use-demo
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
@@ -12,6 +10,7 @@ from uuid import uuid4
 import httpx
 from anthropic.types.beta import BetaContentBlockParam, BetaMessageParam
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import selectinload
 
 from app.config import settings
 from app.models.message import Message, MessageRole
@@ -61,10 +60,11 @@ class AgentService:
             role=role.value,
             content=content,
             thinking_content=thinking_content,
+            created_at=datetime.now(timezone.utc),
         )
         self.db.add(message)
         await self.db.commit()
-        await self.db.refresh(message)
+
         return message
 
     async def create_tool_call(
@@ -80,10 +80,11 @@ class AgentService:
             tool_name=tool_name,
             input=json.dumps(input_data),
             status=ToolCallStatus.PENDING.value,
+            created_at=datetime.now(timezone.utc),
         )
         self.db.add(tool_call)
         await self.db.commit()
-        await self.db.refresh(tool_call)
+
         return tool_call
 
     async def update_tool_call(
@@ -110,7 +111,7 @@ class AgentService:
         tool_call.status = status.value
 
         await self.db.commit()
-        await self.db.refresh(tool_call)
+
         return tool_call
 
     async def run_agent(
@@ -129,8 +130,12 @@ class AgentService:
             "data": {...}
         }
         """
+        from sqlalchemy import select
+
+        from app.models.session import Session, SessionStatus
+
         try:
-            # Create and persist user message
+            # 1. Create and persist user message
             user_msg = await self.create_message(
                 session_id,
                 MessageRole.USER,
@@ -148,24 +153,51 @@ class AgentService:
                 }
             )
 
-            # Get session message history to build context
-            from sqlalchemy import select
-
-            from app.models.session import Session
-
-            stmt = select(Session).where(Session.id == session_id)
+            # 2. Get session and build message history
+            stmt = (
+                select(Session)
+                .where(Session.id == session_id)
+                .options(selectinload(Session.messages).selectinload(Message.tool_calls))
+            )
             result = await self.db.execute(stmt)
             session = result.scalar_one()
 
-            # Build message history for API
+            # Build message history for API (convert to BetaMessageParam format)
             messages: list[BetaMessageParam] = []
-            for msg in session.messages[:-1]:  # Exclude the user message we just added
+            for msg in session.messages[:-1]:  # Exclude the user message
+                # Build message content list
+                content: list[Any] = []
+
+                # Add text content
+                if msg.content:
+                    content.append(
+                        cast(
+                            BetaContentBlockParam,
+                            {"type": "text", "text": msg.content},
+                        )
+                    )
+
+                # Add tool calls if present
+                if msg.tool_calls:
+                    for tool_call in msg.tool_calls:
+                        content.append(
+                            cast(
+                                BetaContentBlockParam,
+                                {
+                                    "type": "tool_use",
+                                    "id": tool_call.id,
+                                    "name": tool_call.tool_name,
+                                    "input": json.loads(tool_call.input),
+                                },
+                            )
+                        )
+
                 messages.append(
                     cast(
                         BetaMessageParam,
                         {
                             "role": msg.role,
-                            "content": msg.content,
+                            "content": content if content else "",
                         },
                     )
                 )
@@ -176,66 +208,72 @@ class AgentService:
                     BetaMessageParam,
                     {
                         "role": "user",
-                        "content": user_message,
+                        "content": [
+                            cast(
+                                BetaContentBlockParam,
+                                {"type": "text", "text": user_message},
+                            )
+                        ],
                     },
                 )
             )
 
-            # Create callbacks for the sampling loop
-            assistant_message_id = str(uuid4())
+            # 3. Create event queue and callbacks
+            events_to_yield: list[str] = []
+            collected_blocks: list[BetaContentBlockParam] = []
 
             def output_callback(content_block: BetaContentBlockParam) -> None:
                 """Handle output blocks from agent."""
+                collected_blocks.append(content_block)
 
                 # Emit event based on content type
-                if hasattr(content_block, "type"):
-                    block_type = getattr(content_block, "type", None)
+                if isinstance(content_block, dict):
+                    block_type = content_block.get("type")
                     if block_type == "text":
-                        yield_event(
+                        events_to_yield.append(
                             json.dumps(
                                 {
                                     "type": "text",
-                                    "data": {"text": getattr(content_block, "text", "")},
+                                    "data": {"text": content_block.get("text", "")},
                                 }
                             )
                         )
                     elif block_type == "thinking":
-                        yield_event(
+                        events_to_yield.append(
                             json.dumps(
                                 {
                                     "type": "thinking",
-                                    "data": {"thinking": getattr(content_block, "thinking", "")},
+                                    "data": {"thinking": content_block.get("thinking", "")},
                                 }
                             )
                         )
                     elif block_type == "tool_use":
-                        yield_event(
+                        events_to_yield.append(
                             json.dumps(
                                 {
                                     "type": "tool_use",
                                     "data": {
-                                        "id": getattr(content_block, "id", ""),
-                                        "name": getattr(content_block, "name", ""),
-                                        "input": getattr(content_block, "input", {}),
+                                        "id": content_block.get("id", ""),
+                                        "name": content_block.get("name", ""),
+                                        "input": content_block.get("input", {}),
                                     },
                                 }
                             )
                         )
 
-            def tool_output_callback(tool_result: ToolResult, tool_name: str) -> None:
+            def tool_output_callback(tool_result: ToolResult, tool_use_id: str) -> None:
                 """Handle tool execution results."""
-                yield_event(
+                output_text = getattr(tool_result, "output", "") or ""
+                error_text = getattr(tool_result, "error", None)
+
+                events_to_yield.append(
                     json.dumps(
                         {
                             "type": "tool_result",
                             "data": {
-                                "tool": tool_name,
-                                "output": str(getattr(tool_result, "output", ""))
-                                if tool_result
-                                else "",
-                                "error": getattr(tool_result, "error", None)
-                                if tool_result
-                                else None,
+                                "tool_use_id": tool_use_id,
+                                "output": str(output_text),
+                                "error": str(error_text) if error_text else None,
                             },
                         }
                     )
@@ -246,17 +284,11 @@ class AgentService:
                 response: httpx.Response | object | None,
                 error: Exception | None,
             ) -> None:
-                """Handle API responses (for logging)."""
+                """Handle API responses (logging/debugging)."""
                 pass
 
-            # Create event queue for non-blocking yielding
-            events_to_yield = []
-
-            def yield_event(event: str) -> None:
-                """Queue event for yielding."""
-                events_to_yield.append(event)
-
-            # Run sampling loop
+            # 4. Emit message_started
+            assistant_message_id = str(uuid4())
             yield json.dumps(
                 {
                     "type": "message_started",
@@ -264,8 +296,8 @@ class AgentService:
                 }
             )
 
+            # 5. Run the sampling loop
             try:
-                # Run the sampling loop
                 await sampling_loop(
                     model=self.model,
                     provider=APIProvider.ANTHROPIC,
@@ -275,47 +307,63 @@ class AgentService:
                     tool_output_callback=tool_output_callback,
                     api_response_callback=api_response_callback,
                     api_key=self.api_key,
-                    tool_version=ToolVersion.computer_use_20251124,
+                    tool_version="computer_use_20251124",
+                    max_tokens=16384,
                 )
 
-                # TODO: Implement actual sampling_loop integration
-                # For now, create a placeholder assistant message
-                assistant_message_content = "Agent loop integration in progress."
+                # 6. Extract assistant text response from collected blocks
+                assistant_text_parts = []
+                for block in collected_blocks:
+                    if isinstance(block, dict) and block.get("type") == "text":
+                        text = block.get("text", "")
+                        if text:
+                            assistant_text_parts.append(text)
+
+                assistant_message_content = (
+                    "\n".join(assistant_text_parts) or "Agent executed successfully."
+                )
+
+                # 7. Persist assistant message
                 assistant_msg = await self.create_message(
                     session_id,
                     MessageRole.ASSISTANT,
                     assistant_message_content,
                 )
 
+                # 8. Yield queued events before completion
+                for event in events_to_yield:
+                    yield event
+
+                # 9. Emit completion
                 yield json.dumps(
                     {
                         "type": "message_completed",
                         "data": {
                             "id": assistant_msg.id,
                             "status": "success",
+                            "content": assistant_message_content,
                         },
                     }
                 )
-
-                # Yield any queued events
-                for event in events_to_yield:
-                    yield event
 
             except Exception as e:
                 raise RuntimeError(f"Agent loop failed: {str(e)}") from e
 
         except Exception as e:
-            # Update session status to failed
-            from sqlalchemy import select
-
-            from app.models.session import Session, SessionStatus
-
-            stmt = select(Session).where(Session.id == session_id)
-            result = await self.db.execute(stmt)
-            session = result.scalar_one()
-            session.status = SessionStatus.FAILED.value
-            session.updated_at = datetime.now(timezone.utc)
-            await self.db.commit()
+            # Update session status to failed and emit error
+            try:
+                stmt = (
+                    select(Session)
+                    .where(Session.id == session_id)
+                    .options(selectinload(Session.messages))
+                )
+                result = await self.db.execute(stmt)
+                session = result.scalar_one()
+                session.status = SessionStatus.FAILED.value
+                session.updated_at = datetime.now(timezone.utc)
+                await self.db.commit()
+            except Exception:
+                pass  # Session might not exist, continue
 
             yield json.dumps(
                 {

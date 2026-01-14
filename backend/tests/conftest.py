@@ -19,9 +19,15 @@ from sqlalchemy.ext.asyncio import (
 async def test_db_engine() -> AsyncGenerator[AsyncEngine, None]:
     """Create test database engine."""
     # Use in-memory SQLite for testing
+    # Use journal_mode=WAL for better concurrent access handling
     engine = create_async_engine(
         "sqlite+aiosqlite:///:memory:",
-        connect_args={"check_same_thread": False},
+        connect_args={
+            "check_same_thread": False,
+            "timeout": 10.0,  # 10 second timeout for concurrent operations
+        },
+        echo=False,
+        pool_pre_ping=True,  # Verify connection before using
     )
 
     # Create tables
@@ -46,13 +52,21 @@ async def test_db(test_db_engine: AsyncEngine) -> AsyncGenerator[AsyncSession, N
 
 
 @pytest.fixture
-def app(test_db: AsyncSession) -> Generator[FastAPI, None, None]:
+def app(test_db_engine: AsyncEngine) -> Generator[FastAPI, None, None]:
     """Create FastAPI test app with dependency override."""
     app = create_app()
 
-    # Override dependency injection
+    # Create session factory for the app
+    test_session_local = async_sessionmaker(
+        test_db_engine,
+        class_=AsyncSession,
+        expire_on_commit=False,
+    )
+
+    # Override dependency injection to create a new session per request
     async def override_get_session():
-        yield test_db
+        async with test_session_local() as session:
+            yield session
 
     app.dependency_overrides[get_session] = override_get_session
 

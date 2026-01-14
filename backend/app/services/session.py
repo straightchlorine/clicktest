@@ -4,7 +4,7 @@ from datetime import datetime, timezone
 from typing import TYPE_CHECKING
 from uuid import uuid4
 
-from sqlalchemy import select
+from sqlalchemy import CursorResult, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.session import Session, SessionStatus
@@ -23,14 +23,17 @@ class SessionService:
 
     async def create_session(self, data: SessionCreate) -> Session:
         """Create a new session."""
+        now = datetime.now(timezone.utc)
         session = Session(
             id=str(uuid4()),
             title=data.title,
             status=SessionStatus.ACTIVE.value,
+            created_at=now,
+            updated_at=now,
         )
         self.db.add(session)
         await self.db.commit()
-        await self.db.refresh(session)
+
         return session
 
     async def get_session(self, session_id: str) -> Session | None:
@@ -76,6 +79,8 @@ class SessionService:
         data: SessionUpdate,
     ) -> Session | None:
         """Update session."""
+        from sqlalchemy.orm import selectinload
+
         session = await self.get_session(session_id)
         if not session:
             return None
@@ -87,18 +92,31 @@ class SessionService:
         session.updated_at = datetime.now(timezone.utc)
 
         await self.db.commit()
-        await self.db.refresh(session)
-        return session
+
+        # Re-fetch to ensure we have all relationships properly loaded
+        # post commit - safe
+        stmt = (
+            select(Session).where(Session.id == session_id).options(selectinload(Session.messages))
+        )
+        result = await self.db.execute(stmt)
+        updated_session = result.scalar_one_or_none()
+
+        return updated_session
 
     async def delete_session(self, session_id: str) -> bool:
         """Delete session."""
-        session = await self.get_session(session_id)
-        if not session:
-            return False
+        from sqlalchemy import delete
 
-        await self.db.delete(session)
+        from app.models.session import Session
+
+        # Atomic delete to avoid race conditions
+        stmt = delete(Session).where(Session.id == session_id)
+        result = await self.db.execute(stmt)
         await self.db.commit()
-        return True
+
+        cursor = result
+        assert isinstance(cursor, CursorResult)
+        return cursor.rowcount > 0
 
     async def get_message(self, message_id: str) -> "Message | None":
         """Get message by ID with eager-loaded tool calls."""

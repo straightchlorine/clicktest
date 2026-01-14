@@ -87,6 +87,28 @@ async def get_session_messages(
     db: AsyncSession = Depends(get_session),
 ) -> list[MessageResponse]:
     """Get chat history for a session."""
-    service = SessionService(db)
-    messages = await service.get_session_messages(session_id, skip=skip, limit=limit)
-    return [MessageResponse.model_validate(m) for m in messages]
+    from sqlalchemy import select
+    from sqlalchemy.orm import selectinload
+
+    from app.models.message import Message
+    from app.models.session import Session
+
+    # Fetch session (eagerly loaded)
+    stmt = (
+        select(Session)
+        .where(Session.id == session_id)
+        .options(selectinload(Session.messages).selectinload(Message.tool_calls))
+    )
+    result = await db.execute(stmt)
+    session = result.scalar_one_or_none()
+
+    if not session:
+        return []
+
+    messages = session.messages[skip : skip + limit]
+
+    # Convert to response objects while still in session context
+    # this helps avoiding lazy loading issues with concurrent requests
+    response_messages = [MessageResponse.model_validate(m) for m in messages]
+
+    return response_messages
