@@ -10,13 +10,6 @@ from app.config import settings
 # SQLAlchemy base for all models
 Base = declarative_base()
 
-# Import models to register them with Base
-from app.models import (  # noqa: E402, F401
-    Message,  # type: ignore[reportUnusedImport]
-    Session,  # type: ignore[reportUnusedImport]
-    ToolCall,  # type: ignore[reportUnusedImport]
-)
-
 # Create async engine
 engine = create_async_engine(
     settings.database_url,
@@ -39,8 +32,18 @@ async def get_session() -> AsyncGenerator[AsyncSession, None]:
         yield session
 
 
+def load_models() -> None:
+    """Load all models to register them with Base metadata."""
+    # Import models to ensure they're registered with Base
+    from app.models.message import Message  # noqa: F401  # type: ignore[reportUnusedImport]
+    from app.models.session import Session  # noqa: F401  # type: ignore[reportUnusedImport]
+    from app.models.tool_call import ToolCall  # noqa: F401  # type: ignore[reportUnusedImport]
+
+
 async def init_db() -> None:
     """Initialize database tables."""
+    # Ensure models are loaded before creating tables
+    load_models()
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
 
