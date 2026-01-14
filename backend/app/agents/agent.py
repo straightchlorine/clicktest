@@ -1,6 +1,10 @@
 """Computer Use Agent integration service."""
 
 import json
+
+# Add computer-use-demo to path
+# In container: /home/computeruse/computer_use_demo or via PYTHONPATH
+import os
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
@@ -16,11 +20,15 @@ from app.config import settings
 from app.models.message import Message, MessageRole
 from app.models.tool_call import ToolCall, ToolCallStatus
 
-# Add computer-use-demo to path
-computer_use_demo_path = Path(__file__).parent.parent.parent.parent / "computer-use-demo"
-sys.path.insert(0, str(computer_use_demo_path))
+if "PYTHONPATH" in os.environ:
+    sys.path.insert(0, os.environ["PYTHONPATH"].split(":")[0])
+else:
+    computer_use_demo_path = Path(__file__).parent.parent.parent.parent.parent / "computer_use_demo"
+    if computer_use_demo_path.exists():
+        sys.path.insert(0, str(computer_use_demo_path))
 
 try:
+    from computer_use_demo import loop as cu_loop  # type: ignore[reportMissingImports]
     from computer_use_demo.loop import (  # type: ignore[reportMissingImports]
         APIProvider,
         sampling_loop,
@@ -35,6 +43,76 @@ except ImportError as e:
     raise ImportError(
         "Could not import computer-use-demo. Ensure it's installed and the path is correct."
     ) from e
+
+# Patch _response_to_params to filter extra fields from tool_use blocks
+# The API rejects tool_use blocks with extra fields like 'caller'
+_original_response_to_params = cu_loop._response_to_params
+
+
+def _patched_response_to_params(response: Any) -> list[BetaContentBlockParam]:
+    """Patched version that removes extra fields from tool_use blocks."""
+    import logging
+
+    logger = logging.getLogger(__name__)
+
+    result = _original_response_to_params(response)
+    sanitized: list[BetaContentBlockParam] = []
+    for block in result:
+        if isinstance(block, dict) and block.get("type") == "tool_use":
+            logger.debug(
+                f"Patched _response_to_params: removing extra fields from tool_use block. Fields before: {list(block.keys())}"
+            )
+            # Only include required fields - API rejects extra fields
+            sanitized.append(
+                cast(
+                    BetaContentBlockParam,
+                    {
+                        "type": "tool_use",
+                        "id": block["id"],
+                        "name": block["name"],
+                        "input": block["input"],
+                    },
+                )
+            )
+        else:
+            sanitized.append(cast(BetaContentBlockParam, block))
+    return sanitized
+
+
+# Apply the patch
+cu_loop._response_to_params = _patched_response_to_params
+
+
+def _sanitize_messages(messages: list[BetaMessageParam]) -> list[BetaMessageParam]:
+    """
+    Remove extra fields from tool_use blocks that API doesn't accept.
+
+    When loop.py converts API responses using block.model_dump(), tool_use blocks
+    include extra fields like 'caller'. The API only accepts: type, id, name, input.
+    """
+    sanitized: list[BetaMessageParam] = []
+    for msg in messages:
+        msg_dict: dict[str, Any] = dict(msg)
+        if isinstance(msg_dict.get("content"), list):
+            content: list[Any] = []
+            content_blocks = msg_dict.get("content", [])
+            if isinstance(content_blocks, list):
+                for block in content_blocks:
+                    if isinstance(block, dict) and block.get("type") == "tool_use":
+                        # Only keep required fields for tool_use blocks
+                        content.append(
+                            {
+                                "type": "tool_use",
+                                "id": block["id"],
+                                "name": block["name"],
+                                "input": block["input"],
+                            }
+                        )
+                    else:
+                        content.append(block)
+            msg_dict["content"] = content
+        sanitized.append(cast(BetaMessageParam, msg_dict))
+    return sanitized
 
 
 class AgentService:
@@ -192,92 +270,116 @@ class AgentService:
                             )
                         )
 
-                messages.append(
-                    cast(
-                        BetaMessageParam,
-                        {
-                            "role": msg.role,
-                            "content": content if content else "",
-                        },
+                # Assistant messages must have content as list, user messages can be string
+                if msg.role == "assistant":
+                    # Assistant messages always have content as list
+                    messages.append(
+                        cast(
+                            BetaMessageParam,
+                            {
+                                "role": msg.role,
+                                "content": content,  # Always list for assistant
+                            },
+                        )
                     )
-                )
+                else:
+                    # User messages can be string or list
+                    # Use string for efficiency when only text content
+                    if len(content) == 1 and content[0].get("type") == "text":
+                        messages.append(
+                            cast(
+                                BetaMessageParam,
+                                {
+                                    "role": msg.role,
+                                    "content": content[0]["text"],
+                                },
+                            )
+                        )
+                    else:
+                        messages.append(
+                            cast(
+                                BetaMessageParam,
+                                {
+                                    "role": msg.role,
+                                    "content": content if content else [],
+                                },
+                            )
+                        )
 
-            # Add current user message
+            # Add current user message (as string for efficiency)
             messages.append(
                 cast(
                     BetaMessageParam,
                     {
                         "role": "user",
-                        "content": [
-                            cast(
-                                BetaContentBlockParam,
-                                {"type": "text", "text": user_message},
-                            )
-                        ],
+                        "content": user_message,
                     },
                 )
             )
 
             # 3. Create event queue and callbacks
-            events_to_yield: list[str] = []
+            import asyncio
+            import queue
+
+            # Use thread-safe queue instead of asyncio.Queue
+            # (callbacks run in different threads)
+            events_queue: queue.Queue[str] = queue.Queue(maxsize=1000)
             collected_blocks: list[BetaContentBlockParam] = []
 
             def output_callback(content_block: BetaContentBlockParam) -> None:
-                """Handle output blocks from agent."""
+                """Handle output blocks from agent - emit events in real-time."""
                 collected_blocks.append(content_block)
 
                 # Emit event based on content type
                 if isinstance(content_block, dict):
                     block_type = content_block.get("type")
+                    event_data = None
                     if block_type == "text":
-                        events_to_yield.append(
-                            json.dumps(
-                                {
-                                    "type": "text",
-                                    "data": {"text": content_block.get("text", "")},
-                                }
-                            )
-                        )
+                        event_data = {
+                            "type": "text",
+                            "data": {"text": content_block.get("text", "")},
+                        }
                     elif block_type == "thinking":
-                        events_to_yield.append(
-                            json.dumps(
-                                {
-                                    "type": "thinking",
-                                    "data": {"thinking": content_block.get("thinking", "")},
-                                }
-                            )
-                        )
+                        event_data = {
+                            "type": "thinking",
+                            "data": {"thinking": content_block.get("thinking", "")},
+                        }
                     elif block_type == "tool_use":
-                        events_to_yield.append(
-                            json.dumps(
-                                {
-                                    "type": "tool_use",
-                                    "data": {
-                                        "id": content_block.get("id", ""),
-                                        "name": content_block.get("name", ""),
-                                        "input": content_block.get("input", {}),
-                                    },
-                                }
-                            )
-                        )
+                        event_data = {
+                            "type": "tool_use",
+                            "data": {
+                                "id": content_block.get("id", ""),
+                                "name": content_block.get("name", ""),
+                                "input": content_block.get("input", {}),
+                            },
+                        }
+
+                    if event_data:
+                        try:
+                            events_queue.put_nowait(json.dumps(event_data))
+                        except queue.Full:
+                            pass  # Queue full, skip event
 
             def tool_output_callback(tool_result: ToolResult, tool_use_id: str) -> None:
-                """Handle tool execution results."""
+                """Handle tool execution results - emit in real-time."""
                 output_text = getattr(tool_result, "output", "") or ""
                 error_text = getattr(tool_result, "error", None)
 
-                events_to_yield.append(
-                    json.dumps(
-                        {
-                            "type": "tool_result",
-                            "data": {
-                                "tool_use_id": tool_use_id,
-                                "output": str(output_text),
-                                "error": str(error_text) if error_text else None,
-                            },
-                        }
+                try:
+                    events_queue.put_nowait(
+                        json.dumps(
+                            {
+                                "type": "tool_result",
+                                "data": {
+                                    "tool_use_id": tool_use_id,
+                                    "output": str(output_text),
+                                    "error": str(error_text) if error_text else None,
+                                },
+                            }
+                        )
                     )
-                )
+                except queue.Full:
+                    pass  # Queue full, skip event
 
             def api_response_callback(
                 request: httpx.Request,
@@ -285,7 +387,14 @@ class AgentService:
                 error: Exception | None,
             ) -> None:
                 """Handle API responses (logging/debugging)."""
-                pass
+                if error:
+                    logger.error(f"API Error: {error}")
+                    if isinstance(response, httpx.Response) and hasattr(response, "text"):
+                        logger.error(f"Response body: {response.text}")
+                if isinstance(response, httpx.Response):
+                    if response.status_code >= 400:
+                        response_text = response.text if hasattr(response, "text") else "No body"
+                        logger.error(f"HTTP {response.status_code}: {response_text}")
 
             # 4. Emit message_started
             assistant_message_id = str(uuid4())
@@ -298,18 +407,79 @@ class AgentService:
 
             # 5. Run the sampling loop
             try:
-                await sampling_loop(
-                    model=self.model,
-                    provider=APIProvider.ANTHROPIC,
-                    system_prompt_suffix=custom_system_prompt,
-                    messages=messages,
-                    output_callback=output_callback,
-                    tool_output_callback=tool_output_callback,
-                    api_response_callback=api_response_callback,
-                    api_key=self.api_key,
-                    tool_version="computer_use_20251124",
-                    max_tokens=16384,
-                )
+                import logging
+
+                logging.basicConfig(level=logging.DEBUG)
+                logger = logging.getLogger(__name__)
+                logger.info(f"Starting sampling loop with model: {self.model}")
+                logger.info(f"Number of messages: {len(messages)}")
+                logger.info(f"API Key: {self.api_key[:10] if self.api_key else 'NOT SET'}...")
+                logger.info("Tool version: computer_use_20251124")
+
+                # Debug: Log the actual messages being sent
+                logger.debug(f"Messages to send: {json.dumps(messages, default=str, indent=2)}")
+
+                try:
+                    logger.info("About to call sampling_loop...")
+
+                    # Run sampling_loop in a thread pool to avoid blocking the event loop
+                    # The sampling_loop uses a synchronous Anthropic client internally
+                    def run_sampling_loop() -> None:
+                        """Run the sampling loop in a new event loop."""
+                        asyncio.run(
+                            sampling_loop(
+                                model=self.model,
+                                provider=APIProvider.ANTHROPIC,
+                                system_prompt_suffix=custom_system_prompt,
+                                messages=messages,
+                                output_callback=output_callback,
+                                tool_output_callback=tool_output_callback,
+                                api_response_callback=api_response_callback,
+                                api_key=self.api_key,
+                                tool_version="computer_use_20251124",
+                                max_tokens=16384,
+                            )
+                        )
+
+                    sample_task = asyncio.create_task(asyncio.to_thread(run_sampling_loop))
+
+                    # Yield events from the queue in real-time as sampling_loop produces them
+                    while not sample_task.done():
+                        try:
+                            # Non-blocking get with small sleep to avoid busy-waiting
+                            event = events_queue.get_nowait()
+                            yield event
+                        except queue.Empty:
+                            # No events yet, yield to event loop
+                            await asyncio.sleep(0.01)
+                            continue
+                        except asyncio.CancelledError:
+                            break
+
+                    # Wait for task to complete and handle any errors
+                    await sample_task
+
+                    # Yield any remaining events after task completes
+                    while not events_queue.empty():
+                        try:
+                            event = events_queue.get_nowait()
+                            yield event
+                        except queue.Empty:
+                            break
+
+                    logger.info("Sampling loop completed successfully!")
+                    # Sanitize messages to remove extra fields from tool_use blocks
+                    # This prevents API errors on subsequent calls
+                    messages = _sanitize_messages(messages)
+                    logger.debug("Messages sanitized to remove extra fields")
+                except Exception as loop_error:
+                    logger.error(
+                        f"Sampling loop error: {type(loop_error).__name__}: {str(loop_error)}",
+                        exc_info=True,
+                    )
+                    raise
+
+                logger.info(f"Sampling loop completed. Collected blocks: {len(collected_blocks)}")
 
                 # 6. Extract assistant text response from collected blocks
                 assistant_text_parts = []
@@ -330,11 +500,7 @@ class AgentService:
                     assistant_message_content,
                 )
 
-                # 8. Yield queued events before completion
-                for event in events_to_yield:
-                    yield event
-
-                # 9. Emit completion
+                # 8. Emit completion
                 yield json.dumps(
                     {
                         "type": "message_completed",

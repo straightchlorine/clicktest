@@ -87,12 +87,21 @@ RUN python -m pip install --upgrade pip==23.1.2 setuptools==58.0.4 wheel==0.40.0
     python -m pip config set global.disable-pip-version-check true
 
 # only reinstall if requirements.txt changes
-COPY --chown=$USERNAME:$USERNAME computer_use_demo/requirements.txt $HOME/computer_use_demo/requirements.txt
+COPY --chown=$USERNAME:$USERNAME computer-use-demo/computer_use_demo/requirements.txt $HOME/computer_use_demo/requirements.txt
 RUN python -m pip install -r $HOME/computer_use_demo/requirements.txt
 
+# Install backend dependencies
+RUN python -m pip install fastapi uvicorn sqlalchemy aiosqlite httpx pydantic pydantic-settings requests uvloop
+
+# Copy backend code
+COPY --chown=$USERNAME:$USERNAME backend/pyproject.toml $HOME/backend/pyproject.toml
+COPY --chown=$USERNAME:$USERNAME backend/app/ $HOME/backend/app/
+COPY --chown=$USERNAME:$USERNAME backend/run.py $HOME/backend/run.py
+
 # setup desktop env & app
-COPY --chown=$USERNAME:$USERNAME image/ $HOME
-COPY --chown=$USERNAME:$USERNAME computer_use_demo/ $HOME/computer_use_demo/
+WORKDIR $HOME
+COPY --chown=$USERNAME:$USERNAME computer-use-demo/image/ $HOME
+COPY --chown=$USERNAME:$USERNAME computer-use-demo/computer_use_demo/ $HOME/computer_use_demo/
 
 ARG DISPLAY_NUM=1
 ARG HEIGHT=768

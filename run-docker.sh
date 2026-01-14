@@ -56,16 +56,28 @@ case "$ACTION" in
         $COMPOSE_CMD up -d || exit 1
 
         echo ""
-        echo -e "${YELLOW}[*] Waiting for services to be ready (45 seconds)...${NC}"
-        sleep 45
+        echo -e "${YELLOW}[*] Waiting for services to be ready (90 seconds)...${NC}"
+
+        # Wait for health endpoint with retries
+        READY=0
+        for i in {1..90}; do
+            if curl -s http://localhost:8000/health | grep -q "ok"; then
+                READY=1
+                break
+            fi
+            echo -n "."
+            sleep 1
+        done
 
         echo ""
-        echo -e "${BLUE}[*] Checking health...${NC}"
-        if curl -s http://localhost:8000/health | grep -q "ok"; then
+        if [ $READY -eq 1 ]; then
             echo -e "${GREEN}[OK] Backend is healthy${NC}"
         else
-            echo -e "${RED}[ERROR] Backend health check failed${NC}"
-            exit 1
+            echo -e "${YELLOW}[!] Backend health check timed out, checking logs...${NC}"
+            echo -e "${BLUE}Container logs:${NC}"
+            $COMPOSE_CMD logs agent-backend | tail -30
+            echo ""
+            echo -e "${YELLOW}Attempting to continue anyway...${NC}"
         fi
 
         echo ""
@@ -79,20 +91,19 @@ case "$ACTION" in
         echo ""
         echo -e "${BLUE}To view logs:${NC}"
         echo "  $COMPOSE_CMD logs -f"
-        echo "  $COMPOSE_CMD logs -f backend"
-        echo "  $COMPOSE_CMD logs -f computer-use-agent"
+        echo "  $COMPOSE_CMD logs -f agent-backend"
         echo ""
         ;;
 
     test)
         echo -e "${BLUE}[*] Running tests...${NC}"
-        $COMPOSE_CMD exec -T backend pytest tests/ -v
+        $COMPOSE_CMD exec -T agent-backend bash -c "cd /home/computeruse/backend && pytest tests/ -v"
         echo -e "${GREEN}[OK] Tests completed${NC}"
         ;;
 
     test-files)
         echo -e "${BLUE}[*] Running file management tests...${NC}"
-        $COMPOSE_CMD exec -T backend pytest tests/test_files.py -v
+        $COMPOSE_CMD exec -T agent-backend bash -c "cd /home/computeruse/backend && pytest tests/test_files.py -v"
         echo -e "${GREEN}[OK] File tests completed${NC}"
         ;;
 
@@ -102,23 +113,13 @@ case "$ACTION" in
         ;;
 
     logs-backend)
-        echo -e "${BLUE}[*] Following backend logs...${NC}"
-        $COMPOSE_CMD logs -f backend
+        echo -e "${BLUE}[*] Following logs...${NC}"
+        $COMPOSE_CMD logs -f agent-backend
         ;;
 
-    logs-agent)
-        echo -e "${BLUE}[*] Following agent logs...${NC}"
-        $COMPOSE_CMD logs -f computer-use-agent
-        ;;
-
-    shell-backend)
-        echo -e "${BLUE}[*] Opening backend shell...${NC}"
-        $COMPOSE_CMD exec backend bash
-        ;;
-
-    shell-agent)
-        echo -e "${BLUE}[*] Opening agent shell...${NC}"
-        $COMPOSE_CMD exec computer-use-agent bash
+    shell)
+        echo -e "${BLUE}[*] Opening shell...${NC}"
+        $COMPOSE_CMD exec agent-backend bash
         ;;
 
     ps)
@@ -192,9 +193,7 @@ case "$ACTION" in
         echo "  $0 test-files      - Run file management tests"
         echo "  $0 logs            - View all logs"
         echo "  $0 logs-backend    - View backend logs"
-        echo "  $0 logs-agent      - View agent logs"
-        echo "  $0 shell-backend   - Open backend shell"
-        echo "  $0 shell-agent     - Open agent shell"
+        echo "  $0 shell           - Open container shell"
         echo "  $0 ps              - Show container status"
         echo "  $0 validate        - Run full validation"
         echo "  $0 stop            - Stop services"

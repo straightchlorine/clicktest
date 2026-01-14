@@ -39,7 +39,7 @@ class Settings(BaseSettings):
 
     # Anthropic API
     anthropic_api_key: Optional[str] = None
-    anthropic_default_model: str = "claude-haiku-4-5-20251001"
+    anthropic_default_model: str = "claude-opus-4-5-20251101"
 
 
 settings = Settings()

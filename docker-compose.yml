@@ -1,62 +1,36 @@
 services:
-  # Computer Use Agent with Virtual Desktop
-  computer-use-agent:
+  # Unified Computer Use Agent + Backend
+  agent-backend:
     build:
-      context: ./computer-use-demo
-      dockerfile: Dockerfile
+      context: .
+      dockerfile: ./computer-use-demo/Dockerfile
     environment:
       - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY}
       - WIDTH=1024
       - HEIGHT=768
+      - DEBUG=true
+      - DATABASE_URL=sqlite+aiosqlite:////home/computeruse/backend/computer_use.db
+      - VNC_HOST=localhost
+      - VNC_PORT=5900
+      - NOVNC_HOST=localhost
+      - NOVNC_PORT=6080
     ports:
       - "5900:5900"    # VNC
       - "6080:6080"    # noVNC web interface
-      - "8501:8501"    # Streamlit (for reference, not in production)
+      - "8000:8000"    # FastAPI backend
       - "8080:8080"    # HTTP server
     volumes:
-      - ./computer-use-demo/computer_use_demo:/home/computeruse/computer_use_demo
-      - $HOME/.anthropic:/home/computeruse/.anthropic
       - computer-use-files:/home/computeruse/files
+      - computer-use-db:/home/computeruse/backend
+      - $HOME/.anthropic:/home/computeruse/.anthropic
     networks:
       - computer-use
     healthcheck:
-      test: ["CMD", "netstat", "-tuln", "|", "grep", ":6080"]
-      interval: 5s
-      timeout: 3s
-      retries: 30
-      start_period: 15s
-
-  # FastAPI Backend
-  backend:
-    build:
-      context: ./backend
-      dockerfile: Dockerfile
-    environment:
-      - DEBUG=true
-      - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY}
-      - DATABASE_URL=sqlite+aiosqlite:///./computer_use.db
-      - VNC_HOST=computer-use-agent
-      - VNC_PORT=5900
-      - NOVNC_HOST=computer-use-agent
-      - NOVNC_PORT=6080
-    ports:
-      - "8000:8000"
-    volumes:
-      - ./backend:/app
-      - ./computer-use-demo:/computer-use-demo
-      - computer-use-db:/app
-      - computer-use-files:/app/files
-    depends_on:
-      computer-use-agent:
-        condition: service_healthy
-    networks:
-      - computer-use
-    healthcheck:
-      test: ["CMD", "python", "-c", "import requests; requests.get('http://localhost:8000/health')"]
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
       interval: 10s
       timeout: 5s
       retries: 10
-      start_period: 10s
+      start_period: 30s
 
 networks:
   computer-use:
