@@ -137,14 +137,6 @@ ruff check app/ tests/
 pytest tests/ --cov=app --cov-report=term-missing
 ```
 
-## Production Deployment
-
-See `backend/README.md` for detailed deployment instructions with Gunicorn + Nginx.
-
 ## Computer Use Demo
 
 See `computer-use-demo/README.md` for instructions on using the original Computer Use agent loop. This backend integrates with the `sampling_loop` and tool collection from that repo.
-
-## License
-
-MIT
