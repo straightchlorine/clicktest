@@ -140,13 +140,3 @@ pytest tests/path_to_test.py::test_name -v
 ## Docker
 
 See root `docker-compose.yml` for containerized deployment.
-
-## Next Steps
-
-1. Create Pydantic schemas for API request/response validation
-2. Implement session management endpoints
-3. Add message history endpoints
-4. Integrate Computer Use agent loop
-5. Implement SSE streaming for real-time updates
-6. Add comprehensive tests
-7. Create database migrations with Alembic

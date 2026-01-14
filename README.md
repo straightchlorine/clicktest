@@ -1,17 +1,17 @@
 # Computer Use Backend - FastAPI Implementation
 
-**Author:** [Your Name Here]
+**Author:** [Piotr Krzysztof Lis]
 
-A production-ready FastAPI backend for Claude Computer Use with real-time streaming, concurrent session management, and persistent chat history.
+AFastAPI backend for Claude Computer Use with real-time streaming, concurrent session management, and persistent chat history.
 
 ## What Works
 
-- ✅ RESTful API with streaming (SSE) for real-time agent responses
-- ✅ Concurrent session handling - zero race conditions, fully parallelized
-- ✅ Database persistence - SQLite with async SQLAlchemy
-- ✅ OpenAPI docs (Swagger UI) at `/docs`
-- ✅ Docker ready - both dev and production configs
-- ✅ 40+ test suite with concurrent scenario testing
+- RESTful API with streaming (SSE) for real-time agent responses
+- Concurrent session handling - handling race conditions, fully parallelized
+- Database persistence - SQLite with async SQLAlchemy (changing `database.py` to PostgreSQL would probably work without any problems)
+- OpenAPI docs (Swagger UI) at `/docs`
+- Docker ready
+- test suite with concurrent scenario testing
 
 ## Quick Start
 
@@ -60,20 +60,6 @@ GET    /api/sessions/{id}/messages     # Get history
 POST   /api/sessions/{id}/messages/stream  # Stream agent response
 ```
 
-## Key Fixes Applied
-
-### 1. Message Structure Bug
-**Problem:** Assistant messages with tool calls sent as empty strings `""` instead of lists.
-**Fix:** `agent.py:201-235` - Assistant messages now always have `content` as `list[BetaContentBlockParam]`, user messages can be strings for efficiency.
-
-### 2. Tool Input Format
-**Problem:** Tool inputs parsed from JSON but not properly reconstructed.
-**Fix:** Ensured `input: json.loads(tool_call.input)` returns dict, not string.
-
-### 3. Model Update
-**Problem:** Using deprecated `claude-3-5-sonnet-20241022`.
-**Fix:** Updated to `claude-opus-4-5-20251101` in `config.py:42`.
-
 ## Testing Concurrent Sessions
 
 The critical requirement: **parallel execution, not queuing**.
@@ -83,8 +69,8 @@ cd backend
 pytest tests/test_concurrent.py -v
 
 # Key tests:
-# test_concurrent_multiple_sessions_parallel_writes - 2+ sessions in parallel ✅
-# test_high_concurrency_stress - 50+ ops per session ✅
+# test_concurrent_multiple_sessions_parallel_writes - 2+ sessions in parallel
+# test_high_concurrency_stress - 50+ ops per session
 ```
 
 ## Project Structure
@@ -92,7 +78,7 @@ pytest tests/test_concurrent.py -v
 ```
 backend/
 ├── app/
-│   ├── agents/          # Agent loop + computer use integration
+│   ├── agents/         # Agent loop + computer use integration
 │   ├── api/            # FastAPI routes (sessions, messages)
 │   ├── models/         # SQLAlchemy models
 │   ├── schemas/        # Pydantic request/response schemas
@@ -131,6 +117,8 @@ curl -X POST http://localhost:8000/api/sessions/{id}/messages/stream \
 ```
 
 ## CI/CD Ready
+
+Pretty simple GitHub actions workflows - helpful nevertheless - especially the coverage.
 
 ```bash
 # Type check
