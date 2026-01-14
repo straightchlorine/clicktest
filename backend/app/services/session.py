@@ -1,0 +1,111 @@
+"""Session management service."""
+
+from datetime import datetime, timezone
+from typing import TYPE_CHECKING
+from uuid import uuid4
+
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.models.session import Session, SessionStatus
+from app.schemas.session import SessionCreate, SessionUpdate
+
+if TYPE_CHECKING:
+    from app.models.message import Message
+
+
+class SessionService:
+    """Service for managing chat sessions."""
+
+    def __init__(self, db_session: AsyncSession):
+        """Initialize service with database session."""
+        self.db = db_session
+
+    async def create_session(self, data: SessionCreate) -> Session:
+        """Create a new session."""
+        session = Session(
+            id=str(uuid4()),
+            title=data.title,
+            status=SessionStatus.ACTIVE.value,
+        )
+        self.db.add(session)
+        await self.db.commit()
+        await self.db.refresh(session)
+        return session
+
+    async def get_session(self, session_id: str) -> Session | None:
+        """Get session by ID."""
+        stmt = select(Session).where(Session.id == session_id)
+        result = await self.db.execute(stmt)
+        return result.scalar_one_or_none()
+
+    async def list_sessions(
+        self,
+        skip: int = 0,
+        limit: int = 100,
+        status: str | None = None,
+    ) -> tuple[list[Session], int]:
+        """List sessions with pagination."""
+        # Build query
+        stmt = select(Session)
+        if status:
+            stmt = stmt.where(Session.status == status)
+
+        # Get total count
+        count_stmt = select(Session)
+        if status:
+            count_stmt = count_stmt.where(Session.status == status)
+        count_result = await self.db.execute(count_stmt)
+        total = len(count_result.all())
+
+        # Get paginated results
+        stmt = stmt.order_by(Session.created_at.desc())
+        stmt = stmt.offset(skip).limit(limit)
+        result = await self.db.execute(stmt)
+        sessions = result.scalars().all()
+
+        return list(sessions), total
+
+    async def update_session(
+        self,
+        session_id: str,
+        data: SessionUpdate,
+    ) -> Session | None:
+        """Update session."""
+        session = await self.get_session(session_id)
+        if not session:
+            return None
+
+        if data.title is not None:
+            session.title = data.title
+        if data.status is not None:
+            session.status = data.status
+        session.updated_at = datetime.now(timezone.utc)
+
+        await self.db.commit()
+        await self.db.refresh(session)
+        return session
+
+    async def delete_session(self, session_id: str) -> bool:
+        """Delete session."""
+        session = await self.get_session(session_id)
+        if not session:
+            return False
+
+        await self.db.delete(session)
+        await self.db.commit()
+        return True
+
+    async def get_session_messages(
+        self,
+        session_id: str,
+        skip: int = 0,
+        limit: int = 100,
+    ) -> list["Message"]:
+        """Get messages for a session."""
+        session = await self.get_session(session_id)
+        if not session:
+            return []
+
+        # Return messages in order
+        return session.messages[skip : skip + limit]

@@ -5,6 +5,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from app.api import api_router
 from app.config import settings
 from app.database import close_db, init_db
 
@@ -38,8 +39,11 @@ def create_app() -> FastAPI:
         allow_headers=["*"],
     )
 
+    # Include API routes
+    app.include_router(api_router)
+
     @app.get("/health")
-    async def health_check():
+    async def health_check() -> dict[str, str]:  # type: ignore[reportUnusedFunction]
         """Health check endpoint."""
         return {
             "status": "ok",
