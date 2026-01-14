@@ -22,6 +22,8 @@ dependencies = [
     "aiosqlite>=0.22.1",
     "asyncio-contextmanager>=1.0.1",
     "python-multipart>=0.0.21",
+    # requirements do not specify bedrock, but since company uses AWS extensively
+    # i think it's valid to add it if there is some time left after other tasks
     "anthropic[bedrock,vertex]>=0.76.0",
 ]
 
