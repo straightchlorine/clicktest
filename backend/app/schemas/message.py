@@ -1,0 +1,26 @@
+"""Message request/response schemas."""
+
+from datetime import datetime
+
+from pydantic import BaseModel, Field
+
+
+class MessageCreate(BaseModel):
+    """Schema for creating a new message."""
+
+    content: str = Field(..., min_length=1)
+    thinking_content: str | None = None
+
+
+class MessageResponse(BaseModel):
+    """Schema for message response."""
+
+    id: str
+    session_id: str
+    role: str
+    content: str
+    thinking_content: str | None = None
+    created_at: datetime
+
+    class Config:
+        from_attributes = True

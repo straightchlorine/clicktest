@@ -1,0 +1,50 @@
+version: "3.8"
+
+services:
+  # Computer Use Agent with Virtual Desktop
+  computer-use-agent:
+    build:
+      context: ./computer-use-demo
+      dockerfile: Dockerfile
+    environment:
+      - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY}
+      - WIDTH=1024
+      - HEIGHT=768
+    ports:
+      - "5900:5900"    # VNC
+      - "6080:6080"    # noVNC web interface
+      - "8501:8501"    # Streamlit (for reference, not in production)
+      - "8080:8080"    # HTTP server
+    volumes:
+      - ./computer-use-demo/computer_use_demo:/home/computeruse/computer_use_demo
+      - $HOME/.anthropic:/home/computeruse/.anthropic
+    networks:
+      - computer-use
+
+  # FastAPI Backend
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    environment:
+      - DEBUG=true
+      - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY}
+      - DATABASE_URL=sqlite+aiosqlite:///./computer_use.db
+      - VNC_HOST=computer-use-agent
+      - VNC_PORT=5900
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./backend:/app
+      - computer-use-db:/app
+    depends_on:
+      - computer-use-agent
+    networks:
+      - computer-use
+
+networks:
+  computer-use:
+    driver: bridge
+
+volumes:
+  computer-use-db:
