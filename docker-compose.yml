@@ -1,5 +1,3 @@
-version: "3.8"
-
 services:
   # Computer Use Agent with Virtual Desktop
   computer-use-agent:
@@ -45,6 +43,7 @@ services:
       - "8000:8000"
     volumes:
       - ./backend:/app
+      - ./computer-use-demo:/computer-use-demo
       - computer-use-db:/app
       - computer-use-files:/app/files
     depends_on:
