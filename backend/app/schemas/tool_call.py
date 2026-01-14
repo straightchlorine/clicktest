@@ -2,7 +2,7 @@
 
 from datetime import datetime
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 
 class ToolCallCreate(BaseModel):
@@ -15,6 +15,8 @@ class ToolCallCreate(BaseModel):
 class ToolCallResponse(BaseModel):
     """Schema for tool call response."""
 
+    model_config = ConfigDict(from_attributes=True)
+
     id: str
     message_id: str
     tool_name: str
@@ -23,6 +25,3 @@ class ToolCallResponse(BaseModel):
     error: str | None = None
     status: str
     created_at: datetime
-
-    class Config:
-        from_attributes = True

@@ -2,7 +2,7 @@
 
 from datetime import datetime
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 
 class MessageCreate(BaseModel):
@@ -15,12 +15,11 @@ class MessageCreate(BaseModel):
 class MessageResponse(BaseModel):
     """Schema for message response."""
 
+    model_config = ConfigDict(from_attributes=True)
+
     id: str
     session_id: str
     role: str
     content: str
     thinking_content: str | None = None
     created_at: datetime
-
-    class Config:
-        from_attributes = True
