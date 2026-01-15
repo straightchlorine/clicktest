@@ -1,122 +1,156 @@
-# Computer Use Backend - FastAPI Implementation
+# ClickTest - Automated Visual Testing for Desktop Applications
 
-**Author:** [Piotr Krzysztof Lis](https://www.linkedin.com/in/straightchlorine/)
-**Demo:** [drive](https://drive.google.com/file/d/1G8wqhA03_S4NfpeNj6OrUAHf8fvNeK8Q/view?usp=sharing)
+**Automated visual regression testing for Electron and desktop applications using AI agents.**
 
-FastAPI backend for Claude Computer Use with real-time streaming, concurrent session management, and persistent chat history.
+ClickTest automates GUI testing of desktop applications by recording user interactions, capturing visual states, and detecting regressions. Perfect for Electron apps, native applications, and any desktop software.
 
-## What Works
+## Core Features
 
-- RESTful API with streaming (SSE) for real-time agent responses
-- Concurrent session handling - handling race conditions, fully parallelized
-- Database persistence - SQLite with async SQLAlchemy (changing `database.py` to PostgreSQL would probably work without any problems)
-- OpenAPI docs (Swagger UI) at `/docs`
-- Docker ready
-- test suite with concurrent scenario testing
+- **Visual Regression Detection** - Automatically compare screenshots, detect UI changes
+- **Non-blocking Concurrent Testing** - Run multiple app tests in parallel without interference
+- **Real-time Streaming** - Watch test progress in real-time as it happens
+- **Screenshot Evidence** - Every action captured with visual proof
+- **Flexible Test Scenarios** - Define click sequences, form filling, navigation workflows
+- **Persistent Test History** - Track test results over time, identify flaky tests
+- **Docker Ready** - Full containerized setup for local and CI/CD environments
 
 ## Quick Start
 
-### Backend
+### Using Docker (Recommended)
 
 ```bash
-cd backend
-
-# Install & run
-pip install -r requirements.txt
-python run.py
-
-# Test
-pytest tests/ -v
-
-# Open http://localhost:8000/docs
-```
-
-### Docker
-
-```bash
-# Full stack
+# Start the full ClickTest platform
 docker-compose up --build
 
-# Backend only
+# ClickTest will be available at:
+# - API: http://localhost:8000
+# - API Docs: http://localhost:8000/docs
+# - Desktop viewer: http://localhost:8080 (VNC noVNC viewer)
+```
+
+### Local Development
+
+```bash
 cd backend
-docker build -t computer-use-backend:local .
-docker run -e ANTHROPIC_API_KEY=$ANTHROPIC_API_KEY -p 8000:8000 computer-use-backend:local
+
+# Install dependencies
+pip install -r requirements.txt
+
+# Set API key
+export ANTHROPIC_API_KEY=sk-ant-...
+
+# Run backend
+python run.py
+
+# Run tests
+pytest tests/ -v
+
+# Check API docs
+open http://localhost:8000/docs
 ```
 
 ## API Endpoints
 
+### Test Sessions
 ```bash
-# Sessions
-POST   /api/sessions                    # Create session
-GET    /api/sessions                    # List all
-GET    /api/sessions/{id}              # Get one
-PATCH  /api/sessions/{id}              # Update
-DELETE /api/sessions/{id}              # Delete
-
-# Messages (Non-streaming)
-POST   /api/sessions/{id}/messages     # Send message
-GET    /api/sessions/{id}/messages     # Get history
-
-# Messages (Streaming with SSE)
-POST   /api/sessions/{id}/messages/stream  # Stream agent response
+POST   /api/sessions                    # Create test session
+GET    /api/sessions                    # List all sessions
+GET    /api/sessions/{id}              # Get session details
+PATCH  /api/sessions/{id}              # Update session
+DELETE /api/sessions/{id}              # Delete session
 ```
 
-## Testing Concurrent Sessions
+### Test Execution
+```bash
+POST   /api/sessions/{id}/messages            # Queue test scenario
+GET    /api/sessions/{id}/messages            # Get test history
+POST   /api/sessions/{id}/messages/stream     # Stream test execution (SSE)
+```
 
-The critical requirement: **parallel execution, not queuing**.
+### Desktop Access
+```bash
+GET    /api/sessions/{id}/vnc                 # Get VNC display info for viewing
+```
+
+## Testing Parallel Execution
+
+ClickTest is designed for **true concurrent testing** - multiple app instances run simultaneously without blocking.
 
 ```bash
 cd backend
+
+# Run all tests
+pytest tests/ -v
+
+# Run concurrent execution tests
 pytest tests/test_concurrent.py -v
 
-# Key tests:
-# test_concurrent_multiple_sessions_parallel_writes - 2+ sessions in parallel
-# test_high_concurrency_stress - 50+ ops per session
+# Key test scenarios:
+# - test_concurrent_multiple_sessions - 2+ apps testing in parallel
+# - test_non_blocking_agent_execution - Confirms non-blocking behavior
+# - test_visual_regression_detection - Screenshot comparison
 ```
 
 ## Project Structure
 
 ```
-backend/
-├── app/
-│   ├── agents/         # Agent loop + computer use integration
-│   ├── api/            # FastAPI routes (sessions, messages)
-│   ├── models/         # SQLAlchemy models
-│   ├── schemas/        # Pydantic request/response schemas
-│   ├── services/       # Business logic
-│   ├── config.py       # Settings (model, API key, etc)
-│   ├── database.py     # SQLAlchemy + async session
-│   └── main.py         # FastAPI app factory
-├── tests/              # 40+ tests (unit + integration + concurrent)
-├── run.py              # Dev server entry
-└── requirements.txt
+clicktest/
+├── backend/
+│   ├── app/
+│   │   ├── agents/      # AI agent orchestration + Claude integration
+│   │   ├── api/         # FastAPI endpoints (test sessions, execution)
+│   │   ├── models/      # SQLAlchemy DB models (sessions, test results)
+│   │   ├── schemas/     # Request/response schemas
+│   │   ├── services/    # Business logic (test management)
+│   │   ├── config.py    # Environment & settings
+│   │   ├── database.py  # Async database layer
+│   │   └── main.py      # FastAPI app
+│   ├── tests/           # 40+ unit, integration, concurrent tests
+│   ├── run.py           # Dev server entry point
+│   └── requirements.txt
+├── computer-use-demo/   # Anthropic's computer use integration
+├── frontend/            # Web UI for test management & viewing
+├── docker-compose.yml   # Full stack orchestration
+└── run-docker.sh        # Helper script
 ```
 
-## Environment Variables
+## How ClickTest Works
+
+1. **Define Test Scenario** - Describe the test workflow (click buttons, enter text, navigate)
+2. **Agent Takes Over** - AI reads your description and navigates the app automatically
+3. **Capture Evidence** - Screenshots taken at each step, stored with timestamps
+4. **Visual Comparison** - New screenshots compared against baseline for regressions
+5. **Generate Report** - Detailed test results with visual diffs, pass/fail status
+
+## Configuration
 
 ```bash
-ANTHROPIC_API_KEY=sk-ant-...
-DEBUG=false
-DATABASE_URL=sqlite+aiosqlite:///computer_use.db
-API_PORT=8000
-WIDTH=1920          # VNC desktop width (supports concurrent tasks side-by-side)
-HEIGHT=1080         # VNC desktop height
+# Required
+ANTHROPIC_API_KEY=sk-ant-...                    # Claude API key
+
+# Optional
+DEBUG=false                                      # Enable debug logging
+DATABASE_URL=sqlite+aiosqlite:///clicktest.db  # Database connection
+API_PORT=8000                                   # Backend API port
+WIDTH=1920                                      # Desktop width
+HEIGHT=1080                                     # Desktop height
 ```
 
-## Streaming Example
+## Real-time Test Execution
 
 ```bash
+# Stream test execution as it happens
 curl -X POST http://localhost:8000/api/sessions/{id}/messages/stream \
   -H "Content-Type: application/json" \
-  -d '{"content": "Search weather in Dubai"}' \
+  -d '{"content": "Open calculator app and test 2+2"}' \
   --no-buffer
 
-# Streams JSON events in real-time:
-# data: {"type": "message_created", ...}
-# data: {"type": "message_started", ...}
-# data: {"type": "tool_use", ...}
-# data: {"type": "tool_result", ...}
-# data: {"type": "message_completed", ...}
+# Real-time events:
+# data: {"type": "message_started", ...}       # Test starting
+# data: {"type": "tool_use", "data": {"name": "screenshot"}}  # Taking screenshot
+# data: {"type": "tool_result", ...}           # Result captured
+# data: {"type": "text", "data": {"text": "..."}}  # Test commentary
+# data: {"type": "message_completed", ...}     # Test finished
 ```
 
 ## CI/CD Ready
@@ -137,6 +171,21 @@ ruff check app/ tests/
 pytest tests/ --cov=app --cov-report=term-missing
 ```
 
-## Computer Use Demo
+## Development Roadmap
 
-See `computer-use-demo/README.md` for instructions on using the original Computer Use agent loop. This backend integrates with the `sampling_loop` and tool collection from that repo.
+See **[IMPLEMENTATION_PLAN.md](./IMPLEMENTATION_PLAN.md)** for detailed development roadmap including:
+- MVP scope and success criteria
+- Technical architecture decisions
+
+## Attribution
+
+ClickTest builds on [Anthropic's Computer Use Demo](https://github.com/anthropics/claude-quickstarts) for desktop automation capabilities. Gratefully acknowledged are:
+- The original computer-use-demo for agent orchestration patterns
+- Claude Opus for visual reasoning and action planning
+- The open source testing community for best practices
+
+## License
+
+This project is licensed under MIT. See [LICENSE](./LICENSE) for details.
+
+The computer-use-demo directory is part of Anthropic's claude-quickstarts and follows its respective licensing.

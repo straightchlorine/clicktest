@@ -1,15 +1,16 @@
-# Computer Use Backend API
+# ClickTest Backend
 
-Backend for managing Computer Use agent sessions with real-time streaming, database persistence, and support for concurrent sessions.
+FastAPI backend for ClickTest - manages test sessions, executes tests via AI agents, and provides real-time streaming of test execution.
 
-## Features
+## Core Features
 
-- **Session Management**: Create, retrieve, and manage chat sessions
-- **Real-time Streaming**: Server-Sent Events (SSE) for real-time progress updates
-- **Database Persistence**: SQLAlchemy ORM with SQLite (dev) / PostgreSQL (prod)
-- **Concurrent Sessions**: Support for simultaneous agent requests without race conditions
-- **Computer Use Integration**: Direct integration with the Computer Use agent loop
-- **REST API**: Clean RESTful API with OpenAPI documentation
+- **Test Session Management**: Create and manage test sessions for desktop applications
+- **Real-time Streaming**: Server-Sent Events (SSE) for live test execution progress
+- **Visual Regression Testing**: Screenshot capture and comparison (in development)
+- **Non-blocking Concurrency**: Multiple tests run in parallel without blocking
+- **AI-Powered Execution**: Claude agent orchestration for desktop automation
+- **Persistent Storage**: SQLite (dev) / PostgreSQL (prod) with SQLAlchemy ORM
+- **REST API**: OpenAPI documentation at `/docs`
 
 ## Project Structure
 
@@ -105,18 +106,30 @@ Response:
 }
 ```
 
-### Sessions (TBD)
+### Test Sessions
 
-- `POST /api/sessions` - Create new session
+- `POST /api/sessions` - Create test session
 - `GET /api/sessions` - List all sessions
 - `GET /api/sessions/{id}` - Get session details
+- `PATCH /api/sessions/{id}` - Update session
 - `DELETE /api/sessions/{id}` - Delete session
 
-### Messages (TBD)
+### Test Execution
 
-- `POST /api/sessions/{session_id}/messages` - Send message
-- `GET /api/sessions/{session_id}/messages` - Get chat history
-- `GET /api/sessions/{session_id}/stream` - Stream SSE updates
+- `POST /api/sessions/{id}/messages` - Queue test scenario
+- `GET /api/sessions/{id}/messages` - Get test history
+- `POST /api/sessions/{id}/messages/stream` - Stream test execution (SSE)
+
+### Desktop Viewing
+
+- `GET /api/sessions/{id}/vnc` - Get VNC display info
+
+### Upcoming (Phase 2+)
+
+- `POST /api/scenarios` - Create test scenario
+- `GET /api/scenarios` - List scenarios
+- `GET /api/results/{id}` - Get test results
+- `GET /api/results/{id}/diff` - Get visual regression diff
 
 ## Code Quality
 
@@ -137,6 +150,33 @@ pytest
 pytest tests/path_to_test.py::test_name -v
 ```
 
+## Extending for ClickTest Features
+
+The current backend provides the foundation. Next phases add:
+
+### Phase 2: Test Scenarios & Visual Regression
+- Add `TestScenario` model for structured test definitions
+- Add `ScreenshotComparison` for visual diff results
+- Implement visual regression detection algorithm
+- Create scenario CRUD endpoints
+
+### Phase 3: Test Results & Reporting
+- Add `TestRun` and `TestResult` models
+- Create results visualization endpoints
+- Implement diff image generation
+
+### Phase 4: Analytics & History
+- Historical test tracking
+- Flaky test detection
+- Pass rate trending
+- Performance metrics
+
+See [IMPLEMENTATION_PLAN.md](../IMPLEMENTATION_PLAN.md) for detailed roadmap.
+
 ## Docker
 
 See root `docker-compose.yml` for containerized deployment.
+
+## Contributing
+
+This backend is actively being extended. See [IMPLEMENTATION_PLAN.md](../IMPLEMENTATION_PLAN.md) for current priorities and how to contribute.
