@@ -1,10 +1,10 @@
 services:
   # ClickTest Backend + Agent
-  # Uses computer-use-demo from vendor/claude-quickstarts (git submodule)
+  # Custom Dockerfile builds on Anthropic's computer-use-demo
   agent-backend:
     build:
       context: .
-      dockerfile: ./computer-use-demo/Dockerfile  # Symlink to vendor/claude-quickstarts/computer-use-demo/Dockerfile
+      dockerfile: ./docker/Dockerfile.clicktest
     environment:
       - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY}
       - WIDTH=1920
