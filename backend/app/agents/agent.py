@@ -3,6 +3,8 @@
 import json
 
 # Add computer-use-demo to path
+# computer-use-demo is symlinked from vendor/claude-quickstarts/computer-use-demo
+# (Anthropic's claude-quickstarts repo as a git submodule)
 # In container: /home/computeruse/computer_use_demo or via PYTHONPATH
 import os
 import sys
@@ -24,7 +26,8 @@ if "PYTHONPATH" in os.environ:
     sys.path.insert(0, os.environ["PYTHONPATH"].split(":")[0])
 else:
     # Path calculation: __file__ = .../backend/app/agents/agent.py
-    # Need to go up 4 levels to reach .../cambioml-claude-computer-use/
+    # Need to go up 4 levels to reach project root
+    # computer_use_demo/ symlinks to vendor/claude-quickstarts/computer-use-demo/
     computer_use_demo_path = Path(__file__).parent.parent.parent.parent / "computer_use_demo"
     if computer_use_demo_path.exists():
         sys.path.insert(0, str(computer_use_demo_path))

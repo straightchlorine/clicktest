@@ -1,9 +1,10 @@
 services:
-  # Unified Computer Use Agent + Backend
+  # ClickTest Backend + Agent
+  # Uses computer-use-demo from vendor/claude-quickstarts (git submodule)
   agent-backend:
     build:
       context: .
-      dockerfile: ./computer-use-demo/Dockerfile
+      dockerfile: ./computer-use-demo/Dockerfile  # Symlink to vendor/claude-quickstarts/computer-use-demo/Dockerfile
     environment:
       - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY}
       - WIDTH=1920
