@@ -1,4 +1,5 @@
 files: ^(computer-use-demo|backend)/
+exclude: ^vendor/
 default_stages: [pre-commit, pre-push]
 repos:
   - repo: https://github.com/pre-commit/pre-commit-hooks
@@ -13,12 +14,16 @@ repos:
       - id: ruff
         name: Run `ruff` to autofix lint errors
         args: [--fix-only]
+        exclude: ^vendor/
       - id: ruff
         name: Run `ruff` to format code
-        entry: ruff format --force-exclude
+        entry: ruff format --force-exclude vendor
+        exclude: ^vendor/
       - id: ruff
         name: Run `ruff` to lint code
+        exclude: ^vendor/
   - repo: https://github.com/RobertCraigie/pyright-python
     rev: v1.1.384
     hooks:
       - id: pyright
+        exclude: ^vendor/

@@ -1,6 +1,7 @@
 [tool.ruff]
 line-length = 100
 target-version = "py311"
+exclude = ["vendor"]
 
 [tool.ruff.lint]
 select = ["E", "F", "W", "I", "N"]
@@ -15,7 +16,8 @@ useLibraryCodeForTypes = false
 pythonVersion = "3.11"
 venvPath = "."
 venv = ".venv"
-# Ignore unknown types from computer-use-demo (dynamically added to sys.path)
+exclude = ["vendor"]
+
 reportUnknownVariableType = false
 reportUnknownArgumentType = false
 reportUnknownMemberType = false
