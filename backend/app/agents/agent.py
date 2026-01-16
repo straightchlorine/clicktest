@@ -18,7 +18,11 @@ from anthropic.types.beta import BetaContentBlockParam, BetaMessageParam
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
-from app.config import settings
+from app.config import (
+    MODEL_TO_TOOL_VERSION,
+    DEFAULT_TOOL_VERSION,
+    settings,
+)
 from app.models.message import Message, MessageRole
 from app.models.tool_call import ToolCall, ToolCallStatus
 
@@ -138,7 +142,11 @@ class AgentService:
         """Initialize agent service with database session."""
         self.db = db_session
         self.api_key = settings.anthropic_api_key
-        self.model = settings.anthropic_default_model
+        self.model = settings.get_default_model()
+
+    def _get_tool_version(self, model: str) -> str:
+        """Get the appropriate tool version for a given model."""
+        return MODEL_TO_TOOL_VERSION.get(model, DEFAULT_TOOL_VERSION)
 
     async def create_message(
         self,
@@ -443,10 +451,11 @@ class AgentService:
 
             # 5. Run the sampling loop
             try:
+                tool_version = self._get_tool_version(self.model)
                 logger.info(f"Starting sampling loop with model: {self.model}")
                 logger.info(f"Number of messages: {len(messages)}")
                 logger.info(f"API Key: {self.api_key[:10] if self.api_key else 'NOT SET'}...")
-                logger.info("Tool version: computer_use_20251124")
+                logger.info(f"Tool version: {tool_version}")
 
                 # Debug: Log the actual messages being sent
                 logger.debug(f"Messages to send: {json.dumps(messages, default=str, indent=2)}")
@@ -468,7 +477,7 @@ class AgentService:
                                 tool_output_callback=tool_output_callback,
                                 api_response_callback=api_response_callback,
                                 api_key=self.api_key,
-                                tool_version="computer_use_20251124",
+                                tool_version=tool_version,
                                 max_tokens=16384,
                             )
                         )
