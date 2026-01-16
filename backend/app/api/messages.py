@@ -22,14 +22,11 @@ async def send_message(
     data: MessageCreate,
     db: AsyncSession = Depends(get_session),
 ) -> MessageResponse:
-    """Send a user message to the agent (non-streaming version)."""
-    # Verify session exists
     session_service = SessionService(db)
     session = await session_service.get_session(session_id)
     if not session:
         raise HTTPException(status_code=404, detail="Session not found")
 
-    # For now, just persist the message
     user_msg = Message(
         id=str(uuid4()),
         session_id=session_id,
@@ -50,18 +47,15 @@ async def stream_agent_response(
     data: MessageCreate,
     db: AsyncSession = Depends(get_session),
 ):
-    """Send a message and stream real-time agent response (SSE)."""
-    # Verify session exists
+    """Stream real-time agent response via SSE."""
     session_service = SessionService(db)
     session = await session_service.get_session(session_id)
     if not session:
         raise HTTPException(status_code=404, detail="Session not found")
 
-    # Initialize agent service
     agent_service = AgentService(db)
 
     async def event_generator():
-        """Generate SSE events for agent response."""
         async for event in agent_service.run_agent(
             session_id,
             data.content,

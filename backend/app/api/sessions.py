@@ -16,7 +16,6 @@ async def create_session(
     data: SessionCreate,
     db: AsyncSession = Depends(get_session),
 ) -> SessionResponse:
-    """Create a new chat session."""
     service = SessionService(db)
     session = await service.create_session(data)
     return SessionResponse.model_validate(session)
@@ -29,7 +28,6 @@ async def list_sessions(
     status: str | None = Query(None),
     db: AsyncSession = Depends(get_session),
 ) -> dict[str, list[SessionResponse] | int]:
-    """List all sessions with pagination."""
     service = SessionService(db)
     sessions, total = await service.list_sessions(skip=skip, limit=limit, status=status)
     return {
@@ -45,7 +43,6 @@ async def retrieve_session(
     session_id: str,
     db: AsyncSession = Depends(get_session),
 ) -> SessionResponse:
-    """Get session details."""
     service = SessionService(db)
     session = await service.get_session(session_id)
     if not session:
@@ -59,7 +56,6 @@ async def update_session(
     data: SessionUpdate,
     db: AsyncSession = Depends(get_session),
 ) -> SessionResponse:
-    """Update session details."""
     service = SessionService(db)
     session = await service.update_session(session_id, data)
     if not session:
@@ -72,7 +68,6 @@ async def delete_session(
     session_id: str,
     db: AsyncSession = Depends(get_session),
 ) -> None:
-    """Delete a session."""
     service = SessionService(db)
     success = await service.delete_session(session_id)
     if not success:
@@ -86,14 +81,12 @@ async def get_session_messages(
     limit: int = Query(100, ge=1, le=1000),
     db: AsyncSession = Depends(get_session),
 ) -> list[MessageResponse]:
-    """Get chat history for a session."""
     from sqlalchemy import select
     from sqlalchemy.orm import selectinload
 
     from app.models.message import Message
     from app.models.session import Session
 
-    # Fetch session (eagerly loaded)
     stmt = (
         select(Session)
         .where(Session.id == session_id)
@@ -107,8 +100,5 @@ async def get_session_messages(
 
     messages = session.messages[skip : skip + limit]
 
-    # Convert to response objects while still in session context
-    # this helps avoiding lazy loading issues with concurrent requests
-    response_messages = [MessageResponse.model_validate(m) for m in messages]
-
-    return response_messages
+    # Convert to response objects while in session context to avoid lazy loading issues
+    return [MessageResponse.model_validate(m) for m in messages]

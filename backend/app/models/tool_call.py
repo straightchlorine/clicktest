@@ -14,16 +14,12 @@ if TYPE_CHECKING:
 
 
 class ToolCallStatus(str, Enum):
-    """Tool call execution status."""
-
     PENDING = "pending"
     EXECUTED = "executed"
     FAILED = "failed"
 
 
 class ToolCall(Base):
-    """Tool call model for storing tool invocations."""
-
     __tablename__ = "tool_calls"
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True)
@@ -44,7 +40,6 @@ class ToolCall(Base):
         server_default=func.now(),
     )
 
-    # Relationships
     message: Mapped["Message"] = relationship("Message", back_populates="tool_calls")
 
     def __repr__(self) -> str:

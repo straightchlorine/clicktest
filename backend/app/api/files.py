@@ -18,14 +18,11 @@ async def list_session_files(
     session_id: str,
     db: AsyncSession = Depends(get_session),
 ) -> dict[str, Any]:
-    """List files associated with a session."""
-    # Verify session exists
     session_service = SessionService(db)
     session = await session_service.get_session(session_id)
     if not session:
         raise HTTPException(status_code=404, detail="Session not found")
 
-    # Get files from session directory
     files_dir = Path(settings.files_directory)
     session_files_dir = files_dir / session_id
 
@@ -54,15 +51,12 @@ async def get_vnc_connection(
     session_id: str,
     db: AsyncSession = Depends(get_session),
 ) -> dict[str, Any]:
-    """Get VNC connection details for a session."""
-    # Verify session exists
     session_service = SessionService(db)
     session = await session_service.get_session(session_id)
     if not session:
         raise HTTPException(status_code=404, detail="Session not found")
 
-    # Return noVNC connection URL
-    # The noVNC proxy handles all VNC connections, so all sessions share the same connection
+    # All sessions share the same noVNC proxy connection
     return {
         "session_id": session_id,
         "vnc_url": f"http://{settings.novnc_host}:{settings.novnc_port}/vnc.html",

@@ -15,15 +15,11 @@ if TYPE_CHECKING:
 
 
 class MessageRole(str, Enum):
-    """Message role enumeration."""
-
     USER = "user"
     ASSISTANT = "assistant"
 
 
 class Message(Base):
-    """Message model for storing chat messages."""
-
     __tablename__ = "messages"
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True)
@@ -39,7 +35,6 @@ class Message(Base):
         server_default=func.now(),
     )
 
-    # Relationships
     session: Mapped["Session"] = relationship("Session", back_populates="messages")
     tool_calls: Mapped[list["ToolCall"]] = relationship(
         "ToolCall",

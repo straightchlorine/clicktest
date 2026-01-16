@@ -1,11 +1,6 @@
 """Computer Use Agent integration service."""
 
 import json
-
-# Add computer-use-demo to path
-# computer-use-demo is symlinked from vendor/claude-quickstarts/computer-use-demo
-# (Anthropic's claude-quickstarts repo as a git submodule)
-# In container: /home/computeruse/computer_use_demo or via PYTHONPATH
 import os
 import sys
 from datetime import datetime, timezone
@@ -19,8 +14,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from app.config import (
-    MODEL_TO_TOOL_VERSION,
     DEFAULT_TOOL_VERSION,
+    MODEL_TO_TOOL_VERSION,
     settings,
 )
 from app.models.message import Message, MessageRole
@@ -29,14 +24,10 @@ from app.models.tool_call import ToolCall, ToolCallStatus
 if "PYTHONPATH" in os.environ:
     sys.path.insert(0, os.environ["PYTHONPATH"].split(":")[0])
 else:
-    # Path calculation: __file__ = .../backend/app/agents/agent.py
-    # Need to go up 4 levels to reach project root
-    # computer_use_demo/ symlinks to vendor/claude-quickstarts/computer-use-demo/
     computer_use_demo_path = Path(__file__).parent.parent.parent.parent / "computer_use_demo"
     if computer_use_demo_path.exists():
         sys.path.insert(0, str(computer_use_demo_path))
 
-# Try to import computer-use-demo, but allow graceful degradation for tests
 cu_loop = None
 APIProvider = None
 sampling_loop = None
@@ -56,17 +47,13 @@ try:
         ToolVersion,  # type: ignore[reportUnusedImport]
     )
 
-    # Patch _response_to_params to filter extra fields from tool_use blocks
-    # The API rejects tool_use blocks with extra fields like 'caller'
     _original_response_to_params = cu_loop._response_to_params
 except ImportError:
-    # Module not available (e.g., in test environment)
-    # The agent won't work, but allow the service to be imported for dependency injection
     pass
 
 
 def _patched_response_to_params(response: Any) -> list[BetaContentBlockParam]:
-    """Patched version that removes extra fields from tool_use blocks."""
+    """Remove extra fields from tool_use blocks (API rejects extra fields like 'caller')."""
     import logging
 
     logger = logging.getLogger(__name__)
@@ -78,10 +65,7 @@ def _patched_response_to_params(response: Any) -> list[BetaContentBlockParam]:
     sanitized: list[BetaContentBlockParam] = []
     for block in result:
         if isinstance(block, dict) and block.get("type") == "tool_use":
-            logger.debug(
-                f"Patched _response_to_params: removing extra fields from tool_use block. Fields before: {list(block.keys())}"
-            )
-            # Only include required fields - API rejects extra fields
+            logger.debug(f"Removing extra fields from tool_use block: {list(block.keys())}")
             sanitized.append(
                 cast(
                     BetaContentBlockParam,
@@ -98,18 +82,12 @@ def _patched_response_to_params(response: Any) -> list[BetaContentBlockParam]:
     return sanitized
 
 
-# Apply the patch only if the module was imported successfully
 if cu_loop is not None:
     cu_loop._response_to_params = _patched_response_to_params
 
 
 def _sanitize_messages(messages: list[BetaMessageParam]) -> list[BetaMessageParam]:
-    """
-    Remove extra fields from tool_use blocks that API doesn't accept.
-
-    When loop.py converts API responses using block.model_dump(), tool_use blocks
-    include extra fields like 'caller'. The API only accepts: type, id, name, input.
-    """
+    """Sanitize messages by removing extra fields from tool_use blocks."""
     sanitized: list[BetaMessageParam] = []
     for msg in messages:
         msg_dict: dict[str, Any] = dict(msg)
@@ -119,7 +97,6 @@ def _sanitize_messages(messages: list[BetaMessageParam]) -> list[BetaMessagePara
             if isinstance(content_blocks, list):
                 for block in content_blocks:
                     if isinstance(block, dict) and block.get("type") == "tool_use":
-                        # Only keep required fields for tool_use blocks
                         content.append(
                             {
                                 "type": "tool_use",
@@ -139,13 +116,12 @@ class AgentService:
     """Service for managing Computer Use agent execution."""
 
     def __init__(self, db_session: AsyncSession):
-        """Initialize agent service with database session."""
         self.db = db_session
         self.api_key = settings.anthropic_api_key
         self.model = settings.get_default_model()
 
     def _get_tool_version(self, model: str) -> str:
-        """Get the appropriate tool version for a given model."""
+        """Get tool version for a given model."""
         return MODEL_TO_TOOL_VERSION.get(model, DEFAULT_TOOL_VERSION)
 
     async def create_message(
@@ -155,7 +131,6 @@ class AgentService:
         content: str,
         thinking_content: str | None = None,
     ) -> Message:
-        """Create and persist a message."""
         message = Message(
             id=str(uuid4()),
             session_id=session_id,
@@ -175,7 +150,6 @@ class AgentService:
         tool_name: str,
         input_data: dict[str, Any],
     ) -> ToolCall:
-        """Create and persist a tool call record."""
         tool_call = ToolCall(
             id=str(uuid4()),
             message_id=message_id,
@@ -196,7 +170,6 @@ class AgentService:
         error: str | None = None,
         status: ToolCallStatus = ToolCallStatus.EXECUTED,
     ) -> ToolCall | None:
-        """Update tool call with result."""
         from sqlalchemy import select
 
         stmt = select(ToolCall).where(ToolCall.id == tool_call_id)
@@ -213,7 +186,6 @@ class AgentService:
         tool_call.status = status.value
 
         await self.db.commit()
-
         return tool_call
 
     async def run_agent(
@@ -223,15 +195,7 @@ class AgentService:
         api_provider: str = "anthropic",
         custom_system_prompt: str = "",
     ) -> AsyncGenerator[str, None]:
-        """
-        Run the agent loop and stream responses.
-
-        Yields JSON-encoded event strings with structure:
-        {
-            "type": "message_created" | "message_started" | "thinking" | "tool_use" | "tool_result" | "message_completed" | "error",
-            "data": {...}
-        }
-        """
+        """Run the agent loop and stream JSON-encoded events."""
         from sqlalchemy import select
 
         from app.models.session import Session, SessionStatus
@@ -240,9 +204,7 @@ class AgentService:
             yield json.dumps(
                 {
                     "type": "error",
-                    "data": {
-                        "error": "Computer-use-demo module not available. Agent execution not supported in this environment."
-                    },
+                    "data": {"error": "Computer-use-demo module not available."},
                 }
             )
             return
@@ -252,12 +214,10 @@ class AgentService:
         logging.basicConfig(level=logging.DEBUG)
         logger = logging.getLogger(__name__)
 
-        # Type narrowing - we've already checked these are not None above
         assert sampling_loop is not None
         assert APIProvider is not None
 
         try:
-            # 1. Create and persist user message
             user_msg = await self.create_message(
                 session_id,
                 MessageRole.USER,
@@ -275,7 +235,6 @@ class AgentService:
                 }
             )
 
-            # 2. Get session and build message history
             stmt = (
                 select(Session)
                 .where(Session.id == session_id)
@@ -284,13 +243,10 @@ class AgentService:
             result = await self.db.execute(stmt)
             session = result.scalar_one()
 
-            # Build message history for API (convert to BetaMessageParam format)
             messages: list[BetaMessageParam] = []
-            for msg in session.messages[:-1]:  # Exclude the user message
-                # Build message content list
+            for msg in session.messages[:-1]:
                 content: list[Any] = []
 
-                # Add text content
                 if msg.content:
                     content.append(
                         cast(
@@ -299,7 +255,6 @@ class AgentService:
                         )
                     )
 
-                # Add tool calls if present
                 if msg.tool_calls:
                     for tool_call in msg.tool_calls:
                         content.append(
@@ -314,21 +269,17 @@ class AgentService:
                             )
                         )
 
-                # Assistant messages must have content as list, user messages can be string
                 if msg.role == "assistant":
-                    # Assistant messages always have content as list
                     messages.append(
                         cast(
                             BetaMessageParam,
                             {
                                 "role": msg.role,
-                                "content": content,  # Always list for assistant
+                                "content": content,
                             },
                         )
                     )
                 else:
-                    # User messages can be string or list
-                    # Use string for efficiency when only text content
                     if len(content) == 1 and content[0].get("type") == "text":
                         messages.append(
                             cast(
@@ -350,7 +301,6 @@ class AgentService:
                             )
                         )
 
-            # Add current user message (as string for efficiency)
             messages.append(
                 cast(
                     BetaMessageParam,
@@ -361,20 +311,15 @@ class AgentService:
                 )
             )
 
-            # 3. Create event queue and callbacks
             import asyncio
             import queue
 
-            # Use thread-safe queue instead of asyncio.Queue
-            # (callbacks run in different threads)
             events_queue: queue.Queue[str] = queue.Queue(maxsize=1000)
             collected_blocks: list[BetaContentBlockParam] = []
 
             def output_callback(content_block: BetaContentBlockParam) -> None:
-                """Handle output blocks from agent - emit events in real-time."""
                 collected_blocks.append(content_block)
 
-                # Emit event based on content type
                 if isinstance(content_block, dict):
                     block_type = content_block.get("type")
                     event_data = None
@@ -402,10 +347,9 @@ class AgentService:
                         try:
                             events_queue.put_nowait(json.dumps(event_data))
                         except queue.Full:
-                            pass  # Queue full, skip event
+                            pass
 
             def tool_output_callback(tool_result: Any, tool_use_id: str) -> None:
-                """Handle tool execution results - emit in real-time."""
                 output_text = getattr(tool_result, "output", "") or ""
                 error_text = getattr(tool_result, "error", None)
 
@@ -423,14 +367,13 @@ class AgentService:
                         )
                     )
                 except queue.Full:
-                    pass  # Queue full, skip event
+                    pass
 
             def api_response_callback(
                 request: httpx.Request,
                 response: httpx.Response | object | None,
                 error: Exception | None,
             ) -> None:
-                """Handle API responses (logging/debugging)."""
                 if error:
                     logger.error(f"API Error: {error}")
                     if isinstance(response, httpx.Response) and hasattr(response, "text"):
@@ -440,7 +383,6 @@ class AgentService:
                         response_text = response.text if hasattr(response, "text") else "No body"
                         logger.error(f"HTTP {response.status_code}: {response_text}")
 
-            # 4. Emit message_started
             assistant_message_id = str(uuid4())
             yield json.dumps(
                 {
@@ -449,7 +391,6 @@ class AgentService:
                 }
             )
 
-            # 5. Run the sampling loop
             try:
                 tool_version = self._get_tool_version(self.model)
                 logger.info(f"Starting sampling loop with model: {self.model}")
@@ -457,16 +398,11 @@ class AgentService:
                 logger.info(f"API Key: {self.api_key[:10] if self.api_key else 'NOT SET'}...")
                 logger.info(f"Tool version: {tool_version}")
 
-                # Debug: Log the actual messages being sent
                 logger.debug(f"Messages to send: {json.dumps(messages, default=str, indent=2)}")
 
                 try:
-                    logger.info("About to call sampling_loop...")
 
-                    # Run sampling_loop in a thread pool to avoid blocking the event loop
-                    # The sampling_loop uses a synchronous Anthropic client internally
                     def run_sampling_loop() -> None:
-                        """Run the sampling loop in a new event loop."""
                         asyncio.run(
                             cast(Any, sampling_loop)(
                                 model=self.model,
@@ -484,23 +420,17 @@ class AgentService:
 
                     sample_task = asyncio.create_task(asyncio.to_thread(run_sampling_loop))
 
-                    # Yield events from the queue in real-time as sampling_loop produces them
                     while not sample_task.done():
                         try:
-                            # Non-blocking get with small sleep to avoid busy-waiting
                             event = events_queue.get_nowait()
                             yield event
                         except queue.Empty:
-                            # No events yet, yield to event loop
                             await asyncio.sleep(0.01)
                             continue
                         except asyncio.CancelledError:
                             break
 
-                    # Wait for task to complete and handle any errors
                     await sample_task
-
-                    # Yield any remaining events after task completes
                     while not events_queue.empty():
                         try:
                             event = events_queue.get_nowait()
@@ -509,10 +439,7 @@ class AgentService:
                             break
 
                     logger.info("Sampling loop completed successfully!")
-                    # Sanitize messages to remove extra fields from tool_use blocks
-                    # This prevents API errors on subsequent calls
                     messages = _sanitize_messages(messages)
-                    logger.debug("Messages sanitized to remove extra fields")
                 except Exception as loop_error:
                     logger.error(
                         f"Sampling loop error: {type(loop_error).__name__}: {str(loop_error)}",
@@ -520,9 +447,6 @@ class AgentService:
                     )
                     raise
 
-                logger.info(f"Sampling loop completed. Collected blocks: {len(collected_blocks)}")
-
-                # 6. Extract assistant text response from collected blocks
                 assistant_text_parts = []
                 for block in collected_blocks:
                     if isinstance(block, dict) and block.get("type") == "text":
@@ -534,14 +458,12 @@ class AgentService:
                     "\n".join(assistant_text_parts) or "Agent executed successfully."
                 )
 
-                # 7. Persist assistant message
                 assistant_msg = await self.create_message(
                     session_id,
                     MessageRole.ASSISTANT,
                     assistant_message_content,
                 )
 
-                # 8. Emit completion
                 yield json.dumps(
                     {
                         "type": "message_completed",
@@ -557,7 +479,6 @@ class AgentService:
                 raise RuntimeError(f"Agent loop failed: {str(e)}") from e
 
         except Exception as e:
-            # Update session status to failed and emit error
             try:
                 stmt = (
                     select(Session)
@@ -570,7 +491,7 @@ class AgentService:
                 session.updated_at = datetime.now(timezone.utc)
                 await self.db.commit()
             except Exception:
-                pass  # Session might not exist, continue
+                pass
 
             yield json.dumps(
                 {

@@ -12,16 +12,12 @@ from app.database import close_db, init_db
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    """Manage application lifespan."""
-    # Startup
     await init_db()
     yield
-    # Shutdown
     await close_db()
 
 
 def create_app() -> FastAPI:
-    """Create and configure FastAPI application."""
     app = FastAPI(
         title=settings.app_name,
         version=settings.app_version,
@@ -29,8 +25,7 @@ def create_app() -> FastAPI:
         lifespan=lifespan,
     )
 
-    # CORS
-    # WARNING: set it to proper values in prod
+    # WARNING: Set CORS to proper values in production
     app.add_middleware(
         CORSMiddleware,
         allow_origins=["*"],
@@ -39,12 +34,10 @@ def create_app() -> FastAPI:
         allow_headers=["*"],
     )
 
-    # Include API routes
     app.include_router(api_router)
 
     @app.get("/health")
     async def health_check() -> dict[str, str]:  # type: ignore[reportUnusedFunction]
-        """Health check endpoint."""
         return {
             "status": "ok",
             "app": settings.app_name,

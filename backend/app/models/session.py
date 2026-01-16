@@ -14,8 +14,6 @@ if TYPE_CHECKING:
 
 
 class SessionStatus(str, Enum):
-    """Session status enumeration."""
-
     ACTIVE = "active"
     COMPLETED = "completed"
     FAILED = "failed"
@@ -23,8 +21,6 @@ class SessionStatus(str, Enum):
 
 
 class Session(Base):
-    """Session model for storing chat sessions."""
-
     __tablename__ = "sessions"
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True)
@@ -43,7 +39,6 @@ class Session(Base):
         onupdate=func.now(),
     )
 
-    # Relationships
     messages: Mapped[list["Message"]] = relationship(
         "Message",
         back_populates="session",
