@@ -2,7 +2,8 @@
 
 **Automated visual regression testing for Electron and desktop applications using AI agents.**
 
-ClickTest automates GUI testing of desktop applications by recording user interactions, capturing visual states, and detecting regressions. Perfect for Electron apps, native applications, and any desktop software.
+ClickTest automates GUI testing of desktop applications by recording user
+interactions, capturing visual states, and detecting regressions.
 
 ## Core Features
 
@@ -14,7 +15,25 @@ ClickTest automates GUI testing of desktop applications by recording user intera
 - **Persistent Test History** - Track test results over time, identify flaky tests
 - **Docker Ready** - Full containerized setup for local and CI/CD environments
 
-## Quick Start
+## Installation
+
+### Clone Repository (with Dependencies)
+
+ClickTest uses git submodules to manage dependencies. Clone with `--recurse-submodules`:
+
+```bash
+# Clone with submodules
+git clone --recurse-submodules https://github.com/yourusername/clicktest.git
+
+# Or if you already cloned without submodules:
+cd clicktest
+git submodule update --init --recursive
+```
+
+See [DEPENDENCIES.md](./DEPENDENCIES.md) for detailed information about
+external dependencies and how to update them.
+
+## Getting Started
 
 ### Using Docker (Recommended)
 
@@ -126,14 +145,15 @@ clicktest/
 
 ```bash
 # Required
-ANTHROPIC_API_KEY=sk-ant-...                    # Claude API key
+ANTHROPIC_API_KEY=sk-ant-...                              # Claude API key
 
 # Optional
-DEBUG=false                                      # Enable debug logging
-DATABASE_URL=sqlite+aiosqlite:///clicktest.db  # Database connection
-API_PORT=8000                                   # Backend API port
-WIDTH=1920                                      # Desktop width
-HEIGHT=1080                                     # Desktop height
+DEBUG=false                                              # Enable debug logging
+DATABASE_URL=sqlite+aiosqlite:///clicktest.db            # Database connection
+API_PORT=8000                                            # Backend API port
+WIDTH=1920                                               # Desktop width
+HEIGHT=1080                                              # Desktop height
+ANTHROPIC_DEFAULT_MODEL=claude-opus-4-5-20251101         # Model selection (see docs/MODEL_OPTIONS.md)
 ```
 
 ## Real-time Test Execution
