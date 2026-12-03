@@ -1,4 +1,4 @@
-computer_use.db
+*.db
 
 # Byte-compiled / optimized / DLL files
 __pycache__/
@@ -207,3 +207,10 @@ cython_debug/
 marimo/_static/
 marimo/_lsp/
 __marimo__/
+
+# Local agent tooling and design notes
+.claude/
+CLAUDE.md
+PRODUCT.md
+DESIGN.md
+.impeccable/
