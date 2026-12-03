@@ -23,9 +23,13 @@ class ToolCall(Base):
     __tablename__ = "tool_calls"
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    # index=True: selectinload issues WHERE message_id IN (...); without an
+    # index this is a full scan. Schema is create_all (no migrations), so this
+    # index only applies to freshly created databases.
     message_id: Mapped[str] = mapped_column(
         String(36),
         ForeignKey("messages.id", ondelete="CASCADE"),
+        index=True,
     )
     tool_name: Mapped[str] = mapped_column(String(255))
     input: Mapped[str] = mapped_column(Text)

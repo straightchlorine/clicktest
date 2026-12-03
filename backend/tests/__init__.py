@@ -1,1 +1,1 @@
-"""Tests for Computer Use Backend."""
+"""Tests for ClickTest."""

@@ -23,9 +23,13 @@ class Message(Base):
     __tablename__ = "messages"
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    # index=True: selectinload issues WHERE session_id IN (...); without an
+    # index this is a full scan. Schema is create_all (no migrations), so this
+    # index only applies to freshly created databases.
     session_id: Mapped[str] = mapped_column(
         String(36),
         ForeignKey("sessions.id", ondelete="CASCADE"),
+        index=True,
     )
     role: Mapped[str] = mapped_column(String(20))
     content: Mapped[str] = mapped_column(Text)

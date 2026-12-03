@@ -1,6 +1,7 @@
 """Tests for session management endpoints."""
 
 import pytest
+from app.config import settings
 from httpx import AsyncClient
 
 
@@ -14,6 +15,21 @@ async def test_health_check(client: AsyncClient) -> None:
     assert data["status"] == "ok"
     assert "app" in data
     assert "version" in data
+
+
+@pytest.mark.anyio
+async def test_config_endpoint(client: AsyncClient) -> None:
+    """Test /api/config returns mock_mode and environment."""
+    response = await client.get("/api/config")
+    assert response.status_code == 200
+
+    data = response.json()
+    assert "mock_mode" in data
+    assert "environment" in data
+    assert isinstance(data["mock_mode"], bool)
+    assert data["max_displays"] == settings.max_displays
+    assert data["model"] == (None if settings.mock_mode else settings.get_default_model())
+    assert data["environment"] in ("dev", "prod")
 
 
 @pytest.mark.anyio

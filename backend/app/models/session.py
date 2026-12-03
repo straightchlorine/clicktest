@@ -15,6 +15,7 @@ if TYPE_CHECKING:
 
 class SessionStatus(str, Enum):
     ACTIVE = "active"
+    RUNNING = "running"
     COMPLETED = "completed"
     FAILED = "failed"
     STOPPED = "stopped"

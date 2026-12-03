@@ -1,5 +1,6 @@
 """Pytest configuration and fixtures."""
 
+import os
 from collections.abc import AsyncGenerator, Generator
 
 import pytest
@@ -13,6 +14,38 @@ from sqlalchemy.ext.asyncio import (
     async_sessionmaker,
     create_async_engine,
 )
+
+
+@pytest.fixture(scope="session")
+def anyio_backend() -> str:
+    """Pin AnyIO to asyncio so @pytest.mark.anyio tests never need trio.
+
+    Without this fixture, AnyIO parametrizes ``anyio`` tests over every
+    installed backend; the suite only works today because trio happens to be
+    absent. Declaring it explicitly removes that implicit dependency.
+    """
+    return "asyncio"
+
+
+@pytest.fixture(autouse=True)
+def _fast_mock_delays() -> Generator[None, None, None]:
+    """Make scripted mock delays instant for the whole suite.
+
+    The MockAgentRunner resolves ``MOCK_DELAY_SCALE`` from the environment when
+    its config delay_scale is the default 1.0. Forcing 0 here keeps the
+    mock-driven tests from spending real wall-clock seconds in
+    ``asyncio.sleep``. Tests that explicitly want realistic timing set
+    ``AgentRunConfig.delay_scale`` (which wins over the env var).
+    """
+    previous = os.environ.get("MOCK_DELAY_SCALE")
+    os.environ["MOCK_DELAY_SCALE"] = "0"
+    try:
+        yield
+    finally:
+        if previous is None:
+            os.environ.pop("MOCK_DELAY_SCALE", None)
+        else:
+            os.environ["MOCK_DELAY_SCALE"] = previous
 
 
 @pytest.fixture

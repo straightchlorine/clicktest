@@ -137,9 +137,9 @@ async def test_concurrent_multiple_sessions_parallel_writes(client: AsyncClient)
         history_response = await client.get(f"/api/sessions/{session_id}/messages")
         assert history_response.status_code == 200
         messages = history_response.json()
-        assert (
-            len(messages) == messages_per_session
-        ), f"Session {session_id} has {len(messages)} messages, expected {messages_per_session}"
+        assert len(messages) == messages_per_session, (
+            f"Session {session_id} has {len(messages)} messages, expected {messages_per_session}"
+        )
 
 
 @pytest.mark.anyio
@@ -331,21 +331,21 @@ async def test_high_concurrency_stress(client: AsyncClient) -> None:
 
 
 @pytest.mark.anyio
-async def test_concurrent_database_isolation(test_db: AsyncSession) -> None:
-    """Test database isolation under concurrent operations.
+async def test_sequential_session_creation_unique_ids(test_db: AsyncSession) -> None:
+    """Test that sequential service-level creates produce persistent, unique rows.
 
-    Verifies that concurrent operations maintain proper database
-    isolation and don't cause dirty reads or lost updates.
+    NOTE: This is intentionally *sequential* — a single AsyncSession is not safe
+    to use from multiple in-flight coroutines, so true concurrency would require
+    separate DB connections (exercised at the HTTP layer by the ``client``-based
+    tests above). Here we only assert ID uniqueness and round-trip retrieval.
     """
     # Create sessions directly via service
     session_service = SessionService(test_db)
 
-    # Create 5 sessions concurrently at service level
     async def create_via_service(idx: int):
         return await session_service.create_session(SessionCreate(title=f"DB Test {idx}"))
 
-    # Note: These are simulated concurrent - actual concurrency would need
-    # different test setup with multiple DB connections
+    # Sequential creation over a shared session (see docstring).
     sessions = []
     for i in range(5):
         session = await create_via_service(i)

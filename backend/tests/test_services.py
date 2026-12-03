@@ -42,6 +42,27 @@ async def test_update_session_via_service(test_db: AsyncSession) -> None:
 
 
 @pytest.mark.anyio
+async def test_delete_session_removes_messages_and_tool_calls(test_db: AsyncSession) -> None:
+    """Deleting a session leaves no orphaned messages or tool calls behind."""
+    from app.models.message import Message, MessageRole
+    from app.models.tool_call import ToolCall
+    from app.schemas.session import SessionCreate
+    from app.services.message import MessageService
+    from app.services.session import SessionService
+    from sqlalchemy import func, select
+
+    session = await SessionService(test_db).create_session(SessionCreate(title="To Delete"))
+    messages = MessageService(test_db)
+    message = await messages.create_message(session.id, MessageRole.ASSISTANT, "done")
+    await messages.create_tool_call(message.id, "computer", {"action": "screenshot"})
+
+    assert await SessionService(test_db).delete_session(session.id)
+
+    assert await test_db.scalar(select(func.count()).select_from(Message)) == 0
+    assert await test_db.scalar(select(func.count()).select_from(ToolCall)) == 0
+
+
+@pytest.mark.anyio
 async def test_delete_session_via_service(test_db: AsyncSession) -> None:
     """Test deleting session via service."""
     from app.schemas.session import SessionCreate
@@ -125,3 +146,39 @@ async def test_filter_sessions_by_status_via_service(test_db: AsyncSession) -> N
     assert count == 1
     assert len(completed_sessions) == 1
     assert completed_sessions[0].id == s2.id
+
+
+def _history_msg(role: str, content: str, tool_calls: list | None = None):
+    from types import SimpleNamespace
+
+    return SimpleNamespace(role=role, content=content, tool_calls=tool_calls or [])
+
+
+def test_build_message_history_replays_text_only() -> None:
+    import json
+    from types import SimpleNamespace
+
+    from app.agents.agent import AgentService
+
+    tool_call = SimpleNamespace(
+        id="db-id-1",
+        tool_name="computer",
+        input=json.dumps({"action": "screenshot"}),
+    )
+    session = SimpleNamespace(
+        messages=[
+            _history_msg("user", "open calculator"),
+            _history_msg("assistant", "Opened it.", [tool_call]),
+            _history_msg("assistant", "", [tool_call]),
+            _history_msg("user", "now close it"),
+        ]
+    )
+
+    history = AgentService._build_message_history(session)
+
+    assert history == [
+        {"role": "user", "content": "open calculator"},
+        {"role": "assistant", "content": "Opened it."},
+    ]
+    assert "tool_use" not in json.dumps(history)
+    assert all(m["content"] for m in history)

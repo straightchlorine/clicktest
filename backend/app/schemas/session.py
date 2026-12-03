@@ -15,7 +15,7 @@ class SessionUpdate(BaseModel):
     """Schema for updating a session."""
 
     title: str | None = Field(default=None, min_length=1, max_length=255)
-    status: str | None = Field(default=None, pattern="^(active|completed|failed|stopped)$")
+    status: str | None = Field(default=None, pattern="^(active|running|completed|failed|stopped)$")
 
 
 class SessionResponse(BaseModel):

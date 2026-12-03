@@ -1,11 +1,7 @@
-[build-system]
-requires = ["setuptools>=80.9.0", "wheel"]
-build-backend = "setuptools.build_meta"
-
 [project]
-name = "computer-use-backend"
+name = "clicktest-backend"
 version = "0.1.0"
-description = "FastAPI backend for Computer Use agent session management"
+description = "FastAPI backend for ClickTest: Claude computer-use agent sessions on a virtual desktop"
 requires-python = ">=3.11"
 authors = [
     {name = "Piotr Krzysztof Lis", email = "piotr@codextechnologies.org"}
@@ -15,16 +11,11 @@ dependencies = [
     "fastapi>=0.128.0",
     "uvicorn[standard]>=0.40.0",
     "sqlalchemy>=2.0.45",
-    "alembic>=1.18.0",
     "pydantic>=2.12.5",
     "pydantic-settings>=2.12.0",
-    "python-dotenv>=1.2.1",
     "aiosqlite>=0.22.1",
-    "asyncio-contextmanager>=1.0.1",
-    "python-multipart>=0.0.21",
-    # requirements do not specify bedrock, but since company uses AWS extensively
-    # i think it's valid to add it if there is some time left after other tasks
-    "anthropic[bedrock,vertex]>=0.76.0",
+    # extras match the vendored computer-use-demo requirements
+    "anthropic[bedrock,vertex]>=2.0.0,<3",
 ]
 
 [project.optional-dependencies]
@@ -34,10 +25,18 @@ dev = [
     "pytest-mock>=3.15.1",
     "pytest-asyncio>=1.3.0",
     "anyio>=4.12.1",
+    "httpx>=0.28.1",
     "ruff>=0.14.11",
     "pyright>=1.1.408",
     "pre-commit>=4.5.1",
 ]
 
-[tool.setuptools.packages.find]
-where = ["."]
+[tool.pytest.ini_options]
+# Pin AnyIO to asyncio (see conftest.anyio_backend) and register the marker so
+# the suite doesn't implicitly depend on trio being absent.
+markers = [
+    "anyio: run the test under the AnyIO pytest plugin (asyncio backend).",
+]
+filterwarnings = [
+    "ignore::DeprecationWarning",
+]

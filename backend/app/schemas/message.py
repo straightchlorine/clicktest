@@ -8,7 +8,7 @@ from pydantic import BaseModel, ConfigDict, Field
 class MessageCreate(BaseModel):
     """Schema for creating a new message."""
 
-    content: str = Field(..., min_length=1)
+    content: str = Field(..., min_length=1, max_length=10000)
     thinking_content: str | None = None
 
 

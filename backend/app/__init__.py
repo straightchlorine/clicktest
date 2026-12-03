@@ -1,3 +1,3 @@
-"""Computer Use Backend API."""
+"""ClickTest API."""
 
 __version__ = "0.1.0"
