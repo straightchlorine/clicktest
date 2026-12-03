@@ -1,4 +1,4 @@
-files: ^(computer-use-demo|backend)/
+files: ^backend/
 exclude: ^vendor/
 default_stages: [pre-commit, pre-push]
 repos:
@@ -9,7 +9,7 @@ repos:
       - id: end-of-file-fixer
       - id: trailing-whitespace
   - repo: https://github.com/astral-sh/ruff-pre-commit
-    rev: v0.6.7
+    rev: v0.15.9
     hooks:
       - id: ruff
         name: Run `ruff` to autofix lint errors
@@ -23,7 +23,7 @@ repos:
         name: Run `ruff` to lint code
         exclude: ^vendor/
   - repo: https://github.com/RobertCraigie/pyright-python
-    rev: v1.1.384
+    rev: v1.1.408
     hooks:
       - id: pyright
-        exclude: ^vendor/
+        files: ^backend/app/

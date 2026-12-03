@@ -14,7 +14,7 @@ combine-as-imports = true
 typeCheckingMode = "strict"
 useLibraryCodeForTypes = false
 pythonVersion = "3.11"
-venvPath = "."
+venvPath = "backend"
 venv = ".venv"
 exclude = ["vendor"]
 

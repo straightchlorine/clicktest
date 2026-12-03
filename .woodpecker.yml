@@ -1,0 +1,24 @@
+when:
+  - event: [push, pull_request, tag]
+clone:
+  git:
+    image: woodpeckerci/plugin-git
+    settings:
+      recursive: true
+steps:
+  - name: python 3.11
+    image: ghcr.io/astral-sh/uv:python3.11-trixie
+    directory: backend
+    commands:
+      - uv run --locked --extra dev pytest
+  - name: python 3.13
+    image: ghcr.io/astral-sh/uv:python3.13-trixie
+    directory: backend
+    commands:
+      - uv run --locked --extra dev pytest
+  - name: lint
+    image: ghcr.io/astral-sh/uv:python3.13-trixie
+    directory: backend
+    commands:
+      - uv run --locked --extra dev ruff format --check app tests
+      - uv run --locked --extra dev ruff check app tests
