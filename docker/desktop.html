@@ -1,0 +1,30 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>desktop</title>
+<style>html, body { margin: 0; height: 100%; background: #000; overflow: hidden }</style>
+</head>
+<body>
+<script type="module">
+import RFB from './core/rfb.js';
+
+const token = new URLSearchParams(location.search).get('token');
+const url = `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/websockify?token=${token}`;
+const tell = (state) => window.parent.postMessage({ clicktest: 'desktop', token, state }, '*');
+
+function connect() {
+  const rfb = new RFB(document.body, url);
+  rfb.viewOnly = true;
+  rfb.scaleViewport = true;
+  rfb.background = '#000';
+  rfb.addEventListener('connect', () => tell('connected'));
+  rfb.addEventListener('disconnect', () => {
+    tell('disconnected');
+    setTimeout(connect, 2000);
+  });
+}
+connect();
+</script>
+</body>
+</html>

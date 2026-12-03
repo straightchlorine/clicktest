@@ -1,31 +1,27 @@
 services:
-  # ClickTest Backend + Agent
-  # Custom Dockerfile builds on Anthropic's computer-use-demo
+  # ClickTest: backend, web UI and a pool of virtual desktops for the agents.
+  # Mock mode needs no API key:  MOCK_MODE=true docker compose up --build
   agent-backend:
     build:
       context: .
       dockerfile: ./docker/Dockerfile.clicktest
     environment:
-      - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY}
-      - WIDTH=1920
-      - HEIGHT=1080
-      - DEBUG=true
-      - DATABASE_URL=sqlite+aiosqlite:////home/computeruse/backend/computer_use.db
-      - VNC_HOST=localhost
-      - VNC_PORT=5900
-      - NOVNC_HOST=localhost
-      - NOVNC_PORT=6080
+      - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY:-}
+      - ANTHROPIC_DEFAULT_MODEL=${ANTHROPIC_DEFAULT_MODEL:-}
+      - ENVIRONMENT=${ENVIRONMENT:-dev}
+      - API_ACCESS_KEY=${API_ACCESS_KEY:-}
+      - MOCK_MODE=${MOCK_MODE:-false}
+      - DEBUG=${DEBUG:-false}
+      - MAX_DISPLAYS=${MAX_DISPLAYS:-4}
+    # Several Firefox instances exhaust Docker's default 64 MB /dev/shm.
+    shm_size: "1gb"
+    # Loopback only: the API, the UI and the desktop have no authentication.
     ports:
-      - "5900:5900"    # VNC
-      - "6080:6080"    # noVNC web interface
-      - "8000:8000"    # FastAPI backend
-      - "8080:8080"    # HTTP server
+      - "127.0.0.1:8000:8000"    # FastAPI backend
+      - "127.0.0.1:8080:8080"    # Web UI
+      - "127.0.0.1:6080:6080"    # noVNC desktop viewer
     volumes:
-      - computer-use-files:/home/computeruse/files
-      - computer-use-db:/home/computeruse/backend
-      - $HOME/.anthropic:/home/computeruse/.anthropic
-    networks:
-      - computer-use
+      - clicktest-data:/home/computeruse/data
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
       interval: 10s
@@ -33,10 +29,5 @@ services:
       retries: 10
       start_period: 30s
 
-networks:
-  computer-use:
-    driver: bridge
-
 volumes:
-  computer-use-db:
-  computer-use-files:
+  clicktest-data:
