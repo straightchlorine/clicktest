@@ -46,7 +46,7 @@ class Settings(BaseSettings):
 
     # App
     app_name: str = "ClickTest"
-    app_version: str = "0.1.1"
+    app_version: str = "0.1.2"
     debug: bool = False
     environment: Literal["dev", "prod"] = "dev"
     mock_mode: bool = False

@@ -1,6 +1,6 @@
 [project]
 name = "clicktest-backend"
-version = "0.1.1"
+version = "0.1.2"
 description = "FastAPI backend for ClickTest: Claude computer-use agent sessions on a virtual desktop"
 requires-python = ">=3.11"
 authors = [
