@@ -51,8 +51,6 @@ def _fast_mock_delays() -> Generator[None, None, None]:
 @pytest.fixture
 async def test_db_engine() -> AsyncGenerator[AsyncEngine, None]:
     """Create test database engine."""
-    # Use in-memory SQLite for testing
-    # Use journal_mode=WAL for better concurrent access handling
     engine = create_async_engine(
         "sqlite+aiosqlite:///:memory:",
         connect_args={
@@ -63,7 +61,6 @@ async def test_db_engine() -> AsyncGenerator[AsyncEngine, None]:
         pool_pre_ping=True,  # Verify connection before using
     )
 
-    # Create tables
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
 
@@ -75,7 +72,6 @@ async def test_db_engine() -> AsyncGenerator[AsyncEngine, None]:
 @pytest.fixture
 async def test_db(test_db_engine: AsyncEngine) -> AsyncGenerator[AsyncSession, None]:
     """Create test database session."""
-    # Create session factory
     test_session_local = async_sessionmaker(
         test_db_engine, class_=AsyncSession, expire_on_commit=False
     )
@@ -89,7 +85,6 @@ def app(test_db_engine: AsyncEngine) -> Generator[FastAPI, None, None]:
     """Create FastAPI test app with dependency override."""
     app = create_app()
 
-    # Create session factory for the app
     test_session_local = async_sessionmaker(
         test_db_engine,
         class_=AsyncSession,

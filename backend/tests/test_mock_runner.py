@@ -77,8 +77,10 @@ class TestScenarioSelection:
         assert scenario.name == "default"
 
     def test_word_boundary_matching(self) -> None:
-        # "file" should match, but words containing "file" as substring
-        # are still matched by regex \bfile\b
+        # \bfile\b matches the standalone word, not the "file" inside "profile".
+        msgs = [{"role": "user", "content": "update the profile page"}]
+        assert _select_scenario(msgs).name == "default"
+
         msgs = [{"role": "user", "content": "save the file please"}]
         scenario = _select_scenario(msgs)
         assert scenario.name == "text_editor"

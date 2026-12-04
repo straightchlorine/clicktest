@@ -26,9 +26,8 @@ engine = create_async_engine(
     future=True,
     pool_pre_ping=True,
     connect_args=_connect_args,
-    # NOTE: aiosqlite uses a single-connection pool semantics; explicit
-    # pool_size/max_overflow don't meaningfully apply to file-based SQLite,
-    # so they are intentionally omitted here.
+    # aiosqlite holds one connection per database file, so pool_size and
+    # max_overflow have nothing to size; they are left out.
 )
 
 
@@ -67,6 +66,7 @@ async def get_session() -> AsyncGenerator[AsyncSession, None]:
 
 
 def load_models() -> None:
+    # Importing a model registers its table on Base.metadata; no name is used here.
     from app.models.message import Message  # noqa: F401  # type: ignore[reportUnusedImport]
     from app.models.session import Session  # noqa: F401  # type: ignore[reportUnusedImport]
     from app.models.tool_call import ToolCall  # noqa: F401  # type: ignore[reportUnusedImport]

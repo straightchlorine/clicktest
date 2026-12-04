@@ -671,6 +671,7 @@ class MockAgentRunner:
                 event.type,
                 scenario.name,
             )
+            # Plain dicts: a BetaContentBlockParam literal would need a cast per field.
             if event.type == "text":
                 self._collected_blocks.append(
                     {"type": "text", "text": event.data.get("text", "")}  # type: ignore[arg-type]

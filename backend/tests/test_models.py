@@ -8,7 +8,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 @pytest.mark.anyio
 async def test_session_creation(test_db: AsyncSession) -> None:
-    """Test creating a session model."""
     from app.models.session import Session, SessionStatus
 
     session = Session(
@@ -30,13 +29,11 @@ async def test_session_creation(test_db: AsyncSession) -> None:
 
 @pytest.mark.anyio
 async def test_message_creation_and_retrieval(test_db: AsyncSession) -> None:
-    """Test creating and retrieving messages."""
     from uuid import uuid4
 
     from app.models.message import Message, MessageRole
     from app.models.session import Session, SessionStatus
 
-    # Create session
     session = Session(
         id=str(uuid4()),
         title="Test",
@@ -45,7 +42,6 @@ async def test_message_creation_and_retrieval(test_db: AsyncSession) -> None:
     test_db.add(session)
     await test_db.commit()
 
-    # Create message
     message = Message(
         id=str(uuid4()),
         session_id=session.id,
@@ -65,7 +61,6 @@ async def test_message_creation_and_retrieval(test_db: AsyncSession) -> None:
 
 @pytest.mark.anyio
 async def test_tool_call_creation(test_db: AsyncSession) -> None:
-    """Test creating tool calls."""
     import json
     from uuid import uuid4
 
@@ -73,7 +68,6 @@ async def test_tool_call_creation(test_db: AsyncSession) -> None:
     from app.models.session import Session, SessionStatus
     from app.models.tool_call import ToolCall, ToolCallStatus
 
-    # Create session and message
     session = Session(
         id=str(uuid4()),
         title="Test",
@@ -91,7 +85,6 @@ async def test_tool_call_creation(test_db: AsyncSession) -> None:
     test_db.add(message)
     await test_db.commit()
 
-    # Create tool call
     tool_call = ToolCall(
         id=str(uuid4()),
         message_id=message.id,
@@ -111,14 +104,12 @@ async def test_tool_call_creation(test_db: AsyncSession) -> None:
 
 @pytest.mark.anyio
 async def test_session_cascade_delete(test_db: AsyncSession) -> None:
-    """Test that deleting session cascades to messages."""
     from uuid import uuid4
 
     from app.models.message import Message, MessageRole
     from app.models.session import Session, SessionStatus
     from sqlalchemy import select
 
-    # Create session with message
     session = Session(
         id=str(uuid4()),
         title="Test",
@@ -136,11 +127,9 @@ async def test_session_cascade_delete(test_db: AsyncSession) -> None:
     test_db.add(message)
     await test_db.commit()
 
-    # Delete session
     await test_db.delete(session)
     await test_db.commit()
 
-    # Verify message is deleted
     stmt = select(Message).where(Message.id == message.id)
     result = await test_db.execute(stmt)
     deleted_message = result.scalar_one_or_none()
@@ -149,7 +138,6 @@ async def test_session_cascade_delete(test_db: AsyncSession) -> None:
 
 @pytest.mark.anyio
 async def test_message_relationships(test_db: AsyncSession) -> None:
-    """Test message relationships with tool calls."""
     import json
     from uuid import uuid4
 
@@ -158,7 +146,6 @@ async def test_message_relationships(test_db: AsyncSession) -> None:
     from app.models.tool_call import ToolCall, ToolCallStatus
     from app.services.session import SessionService
 
-    # Setup
     session = Session(
         id=str(uuid4()),
         title="Test",
@@ -176,7 +163,6 @@ async def test_message_relationships(test_db: AsyncSession) -> None:
     test_db.add(message)
     await test_db.commit()
 
-    # Add multiple tool calls
     for i in range(3):
         tool_call = ToolCall(
             id=str(uuid4()),

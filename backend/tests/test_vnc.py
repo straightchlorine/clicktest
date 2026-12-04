@@ -9,13 +9,11 @@ from httpx import AsyncClient
 @pytest.mark.anyio
 async def test_get_vnc_connection(client: AsyncClient) -> None:
     """Test getting VNC connection details."""
-    # Create a session
     create_response = await client.post("/api/sessions", json={"title": "VNC Test"})
     assert create_response.status_code == 201
     session_id = create_response.json()["id"]
 
-    # Get VNC connection details. The endpoint intentionally returns only the
-    # noVNC URL the frontend needs — internal vnc_host/port are no longer leaked.
+    # Only the noVNC URL the frontend needs: vnc_host and vnc_port stay server-side.
     response = await client.get(f"/api/sessions/{session_id}/vnc")
     assert response.status_code == 200
 
@@ -36,14 +34,12 @@ async def test_get_vnc_connection_nonexistent_session(client: AsyncClient) -> No
 @pytest.mark.anyio
 async def test_vnc_endpoint_multiple_sessions(client: AsyncClient) -> None:
     """Test VNC endpoint returns consistent connection details across sessions."""
-    # Create multiple sessions
     session_ids = []
     for i in range(3):
         create_response = await client.post("/api/sessions", json={"title": f"VNC Session {i}"})
         assert create_response.status_code == 201
         session_ids.append(create_response.json()["id"])
 
-    # Get VNC connection for each session
     vnc_urls = []
     for session_id in session_ids:
         response = await client.get(f"/api/sessions/{session_id}/vnc")
@@ -58,16 +54,14 @@ async def test_vnc_endpoint_multiple_sessions(client: AsyncClient) -> None:
 @pytest.mark.anyio
 async def test_vnc_response_structure(client: AsyncClient) -> None:
     """Test VNC response has correct structure."""
-    # Create a session
     create_response = await client.post("/api/sessions", json={"title": "VNC Structure Test"})
     session_id = create_response.json()["id"]
 
-    # Get VNC connection
     response = await client.get(f"/api/sessions/{session_id}/vnc")
     assert response.status_code == 200
 
     data = response.json()
-    # Only session_id + vnc_url are exposed (no internal host/port leak).
+    # Only ids and the URL are exposed; vnc_host and vnc_port never leave the server.
     for field in ("session_id", "display", "vnc_url"):
         assert field in data, f"Missing field: {field}"
     assert isinstance(data["session_id"], str)

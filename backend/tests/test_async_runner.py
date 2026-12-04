@@ -376,6 +376,7 @@ def real_vendor(monkeypatch: pytest.MonkeyPatch):
     )
     if not vendor_dir.is_dir():
         pytest.skip(f"vendor package not found at {vendor_dir}")
+
     existing = {n for n in sys.modules if n.split(".")[0] == "computer_use_demo"}
     monkeypatch.syspath_prepend(str(vendor_dir))
     monkeypatch.setenv("WIDTH", "1024")

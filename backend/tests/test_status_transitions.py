@@ -45,7 +45,6 @@ async def test_session_transitions_to_running_then_completed(test_db: AsyncSessi
         event = json.loads(event_str)
         events.append(event)
 
-        # Check mid-execution status
         if event.get("type") == "message_started":
             refreshed = await session_service.get_session(session.id)
             assert refreshed is not None
@@ -54,7 +53,6 @@ async def test_session_transitions_to_running_then_completed(test_db: AsyncSessi
 
     assert saw_running, "Session should have been RUNNING during execution"
 
-    # After completion
     refreshed = await session_service.get_session(session.id)
     assert refreshed is not None
     assert refreshed.status == SessionStatus.COMPLETED.value
@@ -112,7 +110,6 @@ async def test_mock_runner_persists_tool_calls(test_db: AsyncSession) -> None:
     messages = list(result.scalars().all())
     assert len(messages) >= 2, f"Expected >= 2 messages (user + assistant), got {len(messages)}"
 
-    # The assistant message should have tool_calls
     assistant_msgs = [m for m in messages if m.role == "assistant"]
     assert len(assistant_msgs) == 1
     assert len(assistant_msgs[0].tool_calls) == tool_use_count
@@ -134,7 +131,6 @@ async def test_mock_runner_event_sequence(test_db: AsyncSession) -> None:
     assert event_types[1] == "message_started"
     assert event_types[-1] == "message_completed"
 
-    # Middle events should be agent events
     middle_types = set(event_types[2:-1])
     expected_types = {"thinking", "tool_use", "tool_result", "text"}
     assert middle_types.issubset(expected_types), (
@@ -155,7 +151,7 @@ async def test_session_transitions_to_failed_on_runner_error(
     session = await session_service.create_session(SessionCreate(title="Failure Test"))
 
     # Force the mock runner to blow up partway through iteration.
-    async def _boom(self, messages):  # noqa: ANN001
+    async def _boom(self, messages):
         raise RuntimeError("simulated runner failure")
         yield  # make this an async generator
 

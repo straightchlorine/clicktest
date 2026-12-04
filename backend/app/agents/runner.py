@@ -208,6 +208,7 @@ class AsyncAgentRunner:
                 # ("computer" + input.action) that the UI and DB expect.
                 tool_input = {"action": name, **tool_input}
                 name = toolset_name
+
             self._tool_names[content_block.get("id", "")] = name
             self._put_event(
                 AgentEvent(
@@ -328,6 +329,7 @@ class AsyncAgentRunner:
             finally:
                 if token is not None:
                     vendor_compat.current_display.reset(token)
+
                 # Always signal the consumer that no more events are coming,
                 # so the drain loop terminates deterministically.
                 self._put_sentinel(_DONE)
@@ -400,6 +402,7 @@ class AsyncAgentRunner:
                 config.timeout_seconds,
                 config.session_id,
             )
+
             # Emitting an error event routes the service layer to the failure
             # path; run() must NOT fall through to a success/completed status.
             yield AgentEvent(

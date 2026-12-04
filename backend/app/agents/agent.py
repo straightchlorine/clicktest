@@ -59,7 +59,6 @@ class AgentService:
         self.model = settings.get_default_model()
 
     def _get_tool_version(self, model: str) -> str:
-        """Get tool version for a given model."""
         return MODEL_TO_TOOL_VERSION.get(model, DEFAULT_TOOL_VERSION)
 
     async def run_agent(
@@ -117,7 +116,6 @@ class AgentService:
                 )
             )
 
-            # Mark session as running
             session.status = SessionStatus.RUNNING.value
             session.updated_at = datetime.now(timezone.utc)
             await self.db.commit()
@@ -133,6 +131,7 @@ class AgentService:
             try:
                 if not settings.mock_mode:
                     display = await asyncio.to_thread(display_pool.acquire, session_id)
+
                 tool_version = self._get_tool_version(self.model)
                 config = AgentRunConfig(
                     model=self.model,
@@ -164,7 +163,7 @@ class AgentService:
                 saw_error = False
 
                 # Create the assistant message first so message_started can
-                # carry its real id (consumed by the frontend / slice B).
+                # carry its real id to the frontend.
                 assistant_msg = await self.messages.create_message(
                     session_id,
                     MessageRole.ASSISTANT,
@@ -224,7 +223,7 @@ class AgentService:
 
                 cancelled = bool(getattr(runner, "cancelled", False))
 
-                # Honest terminal status machine (FROZEN CONTRACT 4):
+                # Honest terminal status machine:
                 #   cancelled  -> STOPPED   + message_completed status "stopped"
                 #   saw_error  -> FAILED    (error event already streamed; no success)
                 #   otherwise  -> COMPLETED + message_completed status "success"
@@ -306,6 +305,7 @@ class AgentService:
                 logger.warning("Session %s not started: %s", session_id, e)
             else:
                 logger.exception("Agent run failed for session %s", session_id)
+
             try:
                 await self.db.rollback()
                 stmt = (

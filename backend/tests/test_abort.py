@@ -61,7 +61,6 @@ class TestRunnerRegistry:
         assert self.registry.get("session-1") is None
 
     def test_unregister_missing_key_is_safe(self) -> None:
-        # Should not raise.
         self.registry.unregister("nonexistent")
 
     def test_double_register_overwrites(self) -> None:
@@ -79,7 +78,6 @@ class TestRunnerRegistry:
         self.registry.register("session-1", new)
         # The old run finishes and unregisters itself by identity.
         self.registry.unregister("session-1", old)
-        # The newer run is still registered.
         assert self.registry.get("session-1") is new
 
     def test_identity_aware_unregister_removes_matching_runner(self) -> None:
@@ -148,11 +146,9 @@ async def test_abort_active_session(client: AsyncClient) -> None:
 async def test_mock_run_is_registered_and_abortable(
     test_db, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Behavior change: a mock-mode run IS now registered in the registry.
+    """A mock-mode run is registered too, so the abort endpoint stops it like a real run.
 
-    Previously only real runs were abortable. We assert the runner becomes
-    findable via the registry while a mock run is in flight, then cancelling it
-    through the registry stops the stream.
+    Cancelling through the registry ends the stream and clears the entry.
     """
     monkeypatch.setattr(settings, "mock_mode", True)
 
@@ -180,5 +176,4 @@ async def test_mock_run_is_registered_and_abortable(
             await asyncio.sleep(0)
 
     assert found_in_registry, "Mock run should be registered while in flight"
-    # After the run finishes, the registry entry is cleaned up.
     assert runner_registry.get(session.id) is None

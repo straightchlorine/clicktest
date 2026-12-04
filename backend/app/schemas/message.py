@@ -6,15 +6,11 @@ from pydantic import BaseModel, ConfigDict, Field
 
 
 class MessageCreate(BaseModel):
-    """Schema for creating a new message."""
-
     content: str = Field(..., min_length=1, max_length=10000)
     thinking_content: str | None = None
 
 
 class MessageResponse(BaseModel):
-    """Schema for message response."""
-
     model_config = ConfigDict(from_attributes=True)
 
     id: str

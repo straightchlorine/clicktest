@@ -101,6 +101,7 @@ async def delete_session(
     success = await service.delete_session(session_id)
     if not success:
         raise HTTPException(status_code=404, detail="Session not found")
+
     runner = runner_registry.get(session_id)
     if runner is not None:
         runner.cancel()

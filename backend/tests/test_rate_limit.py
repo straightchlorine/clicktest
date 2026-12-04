@@ -19,7 +19,7 @@ async def test_rate_limit_allows_under_threshold(client: AsyncClient) -> None:
     create_resp = await client.post("/api/sessions", json={"title": "Rate Test"})
     session_id = create_resp.json()["id"]
 
-    # 20 requests should be fine (limit is 20 per 60s)
+    # The limit is 20 requests per 60 s (settings.rate_limit_max_requests).
     for i in range(20):
         resp = await client.post(
             f"/api/sessions/{session_id}/messages/stream",

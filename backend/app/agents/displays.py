@@ -111,6 +111,7 @@ class DisplayPool:
         web_root = settings.novnc_web_root
         if not Path(web_root).is_dir():
             web_root = "/usr/share/novnc"
+
         self._websockify = self._spawn(
             [
                 "websockify",
@@ -167,12 +168,14 @@ class DisplayPool:
                             f"All {self.max_displays} desktops are busy. "
                             "Wait for a run to finish or delete a session."
                         )
+
                     evicted = min(idle, key=lambda d: d.last_used)
                     logger.info(
                         "Evicting idle display :%d of session %s", evicted.num, evicted.session_id
                     )
                     del self._displays[evicted.num]
                     num = evicted.num
+
                 display = Display(
                     num=num,
                     session_id=session_id,
@@ -206,6 +209,7 @@ class DisplayPool:
             with self._lock:
                 if self._displays.get(display.num) is display:
                     del self._displays[display.num]
+
             _stop(display.procs)
             shutil.rmtree(display.home, ignore_errors=True)
             display.ready.set()
@@ -244,6 +248,7 @@ class DisplayPool:
         width = os.environ.get("WIDTH", "1280")
         height = os.environ.get("HEIGHT", "720")
         env = self._env(DISPLAY=f":{num}", HOME=str(display.home))
+
         display.procs.append(
             self._spawn(
                 [
@@ -262,6 +267,7 @@ class DisplayPool:
             )
         )
         self._wait("x", num)
+
         display.procs.append(self._spawn(["fluxbox"], env))
         display.procs.append(
             self._spawn(

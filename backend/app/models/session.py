@@ -10,7 +10,7 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 from app.database import Base
 
 if TYPE_CHECKING:
-    from app.models.message import Message  # noqa: E402, F401
+    from app.models.message import Message
 
 
 class SessionStatus(str, Enum):

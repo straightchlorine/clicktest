@@ -23,16 +23,19 @@ async def lifespan(app: FastAPI):
         level=log_level,
         format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
     )
+
     await init_db()
     # Settings are already loaded; keep the secrets out of every process the agent can launch.
     os.environ.pop("ANTHROPIC_API_KEY", None)
     os.environ.pop("API_ACCESS_KEY", None)
+
     # The initial environment block stays readable via /proc/<pid>/environ by the agent's shell
     # (same user); PR_SET_DUMPABLE=0 makes it, and /proc/<pid>/mem, unreadable.
     try:
         ctypes.CDLL(None).prctl(4, 0)
     except (OSError, AttributeError):
         logging.getLogger(__name__).debug("prctl(PR_SET_DUMPABLE) unavailable")
+
     if not settings.mock_mode:
         await asyncio.to_thread(display_pool.start)
 

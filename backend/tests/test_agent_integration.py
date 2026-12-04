@@ -6,7 +6,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 @pytest.mark.anyio
 async def test_create_message_via_message_service(test_db: AsyncSession) -> None:
-    """Test creating message via message service."""
     from app.models.message import MessageRole
     from app.schemas.session import SessionCreate
     from app.services.message import MessageService
@@ -30,7 +29,6 @@ async def test_create_message_via_message_service(test_db: AsyncSession) -> None
 
 @pytest.mark.anyio
 async def test_create_tool_call_via_message_service(test_db: AsyncSession) -> None:
-    """Test creating tool call via message service."""
     import json
 
     from app.models.message import MessageRole
@@ -65,7 +63,6 @@ async def test_create_tool_call_via_message_service(test_db: AsyncSession) -> No
 
 @pytest.mark.anyio
 async def test_update_tool_call_via_message_service(test_db: AsyncSession) -> None:
-    """Test updating tool call result via message service."""
     import json
 
     from app.models.message import MessageRole
@@ -104,8 +101,8 @@ async def test_update_tool_call_via_message_service(test_db: AsyncSession) -> No
 
 
 @pytest.mark.anyio
-async def test_message_service_error_handling(test_db: AsyncSession) -> None:
-    """Test message service handles errors properly."""
+async def test_message_service_does_not_check_the_session_exists(test_db: AsyncSession) -> None:
+    """SQLite foreign keys are off, so a message row can name a missing session."""
     from app.models.message import MessageRole
     from app.services.message import MessageService
 
@@ -123,7 +120,6 @@ async def test_message_service_error_handling(test_db: AsyncSession) -> None:
 
 @pytest.mark.anyio
 async def test_run_agent_stream_initialization(test_db: AsyncSession) -> None:
-    """Test agent streaming initialization."""
     from app.agents import AgentService
     from app.schemas.session import SessionCreate
     from app.services.session import SessionService

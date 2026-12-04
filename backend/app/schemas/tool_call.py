@@ -6,15 +6,11 @@ from pydantic import BaseModel, ConfigDict, Field
 
 
 class ToolCallCreate(BaseModel):
-    """Schema for creating a tool call record."""
-
     tool_name: str = Field(..., min_length=1)
     input: str = Field(...)
 
 
 class ToolCallResponse(BaseModel):
-    """Schema for tool call response."""
-
     model_config = ConfigDict(from_attributes=True)
 
     id: str

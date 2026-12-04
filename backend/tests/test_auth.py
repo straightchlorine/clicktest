@@ -20,7 +20,6 @@ GUARDED = [
     ("POST", f"/api/sessions/{SESSION_ID}/messages/stream"),
     ("POST", f"/api/sessions/{SESSION_ID}/abort"),
     ("GET", f"/api/sessions/{SESSION_ID}/vnc"),
-    ("GET", f"/api/sessions/{SESSION_ID}/vnc"),
 ]
 
 

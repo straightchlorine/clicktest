@@ -100,6 +100,7 @@ class SessionService:
         message_ids = select(Message.id).where(Message.session_id == session_id)
         await self.db.execute(delete(ToolCall).where(ToolCall.message_id.in_(message_ids)))
         await self.db.execute(delete(Message).where(Message.session_id == session_id))
+
         result = await self.db.execute(delete(Session).where(Session.id == session_id))
         await self.db.commit()
 
