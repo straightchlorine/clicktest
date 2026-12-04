@@ -5,8 +5,6 @@ clone:
     image: woodpeckerci/plugin-git
     settings:
       recursive: true
-# The steps run at once. They share the workspace, so the project environment and the pytest cache go to each
-# container's own /tmp.
 variables:
   - &env
     UV_LINK_MODE: copy # the uv cache and the environment are on different filesystems
@@ -15,6 +13,13 @@ variables:
 steps:
   - name: python 3.11
     image: ghcr.io/astral-sh/uv:python3.11-trixie
+    depends_on: []
+    environment: *env
+    directory: backend
+    commands:
+      - uv run --locked --extra dev pytest
+  - name: python 3.12
+    image: ghcr.io/astral-sh/uv:python3.12-trixie
     depends_on: []
     environment: *env
     directory: backend
@@ -38,7 +43,7 @@ steps:
   # On a v1.2.3 tag: the image goes to Docker Hub and GHCR as 1.2.3, 1.2, 1 and latest.
   - name: image
     image: woodpeckerci/plugin-docker-buildx
-    depends_on: [python 3.11, python 3.13, lint]
+    depends_on: [python 3.11, python 3.12, python 3.13, lint]
     settings:
       dockerfile: docker/Dockerfile.clicktest
       context: .
