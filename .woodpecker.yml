@@ -7,7 +7,7 @@ clone:
       recursive: true
 variables:
   - &env
-    UV_LINK_MODE: copy # the uv cache and the environment are on different filesystems
+    UV_LINK_MODE: copy
     UV_PROJECT_ENVIRONMENT: /tmp/venv
     PYTEST_ADDOPTS: -p no:cacheprovider
 steps:
@@ -40,6 +40,7 @@ steps:
     commands:
       - uv run --locked --extra dev ruff format --check app tests
       - uv run --locked --extra dev ruff check app tests
+
   # On a v1.2.3 tag: the image goes to Docker Hub and GHCR as 1.2.3, 1.2, 1 and latest.
   - name: image
     image: woodpeckerci/plugin-docker-buildx
@@ -61,5 +62,35 @@ steps:
           username: straightchlorine
           password:
             from_secret: ghcr_token
+    when:
+      - event: tag
+
+  - name: release
+    image: python:3.13-slim
+    depends_on: [image]
+    environment:
+      GITEA_TOKEN:
+        from_secret: gitea_token
+    commands:
+      - apt-get update -qq && apt-get install -y -qq curl >/dev/null
+      - |
+        version="${CI_COMMIT_TAG#v}"
+        mkdir -p /tmp/dist
+        awk -v image="straightchlorine/clicktest:$version" '
+          /^    build:/ { print "    image: " image; build = 1; next }
+          build && /^      / { next }
+          build { build = 0 }
+          { print }
+        ' docker-compose.yml > "/tmp/dist/clicktest-$version-compose.yml"
+        (cd /tmp/dist && sha256sum * > checksums.txt)
+      - |
+        version="${CI_COMMIT_TAG#v}"
+        api="$CI_FORGE_URL/api/v1/repos/$CI_REPO/releases"
+        id=$(curl -fsS -H "Authorization: token $GITEA_TOKEN" -H 'Content-Type: application/json' \
+          -d "{\"tag_name\": \"$CI_COMMIT_TAG\", \"name\": \"$CI_COMMIT_TAG\", \"body\": \"straightchlorine/clicktest:$version\"}" \
+          "$api" | python3 -c 'import json, sys; print(json.load(sys.stdin)["id"])')
+        for file in /tmp/dist/*; do
+          curl -fsS -H "Authorization: token $GITEA_TOKEN" -F "attachment=@$file" "$api/$id/assets" >/dev/null
+        done
     when:
       - event: tag
