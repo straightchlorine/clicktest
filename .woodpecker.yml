@@ -5,20 +5,56 @@ clone:
     image: woodpeckerci/plugin-git
     settings:
       recursive: true
+# The steps run at once. They share the workspace, so the project environment and the pytest cache go to each
+# container's own /tmp.
+variables:
+  - &env
+    UV_LINK_MODE: copy # the uv cache and the environment are on different filesystems
+    UV_PROJECT_ENVIRONMENT: /tmp/venv
+    PYTEST_ADDOPTS: -p no:cacheprovider
 steps:
   - name: python 3.11
     image: ghcr.io/astral-sh/uv:python3.11-trixie
+    depends_on: []
+    environment: *env
     directory: backend
     commands:
       - uv run --locked --extra dev pytest
   - name: python 3.13
     image: ghcr.io/astral-sh/uv:python3.13-trixie
+    depends_on: []
+    environment: *env
     directory: backend
     commands:
       - uv run --locked --extra dev pytest
   - name: lint
     image: ghcr.io/astral-sh/uv:python3.13-trixie
+    depends_on: []
+    environment: *env
     directory: backend
     commands:
       - uv run --locked --extra dev ruff format --check app tests
       - uv run --locked --extra dev ruff check app tests
+  # On a v1.2.3 tag: the image goes to Docker Hub and GHCR as 1.2.3, 1.2, 1 and latest.
+  - name: image
+    image: woodpeckerci/plugin-docker-buildx
+    depends_on: [python 3.11, python 3.13, lint]
+    settings:
+      dockerfile: docker/Dockerfile.clicktest
+      context: .
+      platforms: linux/amd64
+      repo:
+        - docker.io/straightchlorine/clicktest
+        - ghcr.io/straightchlorine/clicktest
+      auto_tag: true
+      logins:
+        - registry: https://index.docker.io/v1/
+          username: straightchlorine
+          password:
+            from_secret: dockerhub_token
+        - registry: https://ghcr.io
+          username: straightchlorine
+          password:
+            from_secret: ghcr_token
+    when:
+      - event: tag
