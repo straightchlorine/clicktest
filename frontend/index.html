@@ -3,48 +3,58 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>ClickTest</title>
+<title>ClickTest: GUI tests run by agents on live desktops</title>
 <link rel="icon" href="data:,">
 <style>
+@font-face { font-family: "Public Sans"; src: url("fonts/PublicSans-Regular.woff2") format("woff2"); font-weight: 400; font-style: normal; font-display: swap; }
+@font-face { font-family: "Public Sans"; src: url("fonts/PublicSans-SemiBold.woff2") format("woff2"); font-weight: 600; font-style: normal; font-display: swap; }
+
 :root {
   --band: #4a6a87;
   --paper: #f3f5f6;
+  --surface: #ffffff;
   --ink: #15171a;
   --ink-2: #4d6278;
   --blue: #1f49d6;
   --red: #c62f24;
   --green: #3d7a2a;
-  --rule: 1px;
-  --gutter: 300px;
+  --rule: #cdd5dd;
+  --rule-strong: #7d8c9c;
+  --gutter: 380px;
+  --side: 380px;
   --pad: 16px;
-  --gap: 12px;
-  --cap: 24px;
+  --gap: 16px;
+  --cap: 32px;
+  --bar: 35px;
+  --sans: "Public Sans", "Adwaita Sans", "Segoe UI", system-ui, sans-serif;
   --serif: "C059", "Century Schoolbook", "New Century Schoolbook", "TeX Gyre Schola", "Iowan Old Style", "Palatino Linotype", Georgia, serif;
   --mono: ui-monospace, "DejaVu Sans Mono", "Liberation Mono", monospace;
   color-scheme: light;
 }
-@media (min-resolution: 2dppx) { :root { --rule: 0.5px; } }
+
+@media (max-width: 1500px) { :root { --side: 320px; } }
+@media (max-width: 1199px) { :root { --gutter: 320px; } }
 
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; }
 body {
   display: grid;
-  grid-template-rows: 40px minmax(0, 1fr);
+  grid-template-rows: 48px minmax(0, 1fr);
   height: 100dvh;
   overflow: hidden;
   background: var(--paper);
   color: var(--ink);
-  font: 15px/20px var(--serif);
+  font: 400 13px/18px var(--sans);
   font-variant-numeric: tabular-nums lining-nums;
-  caret-color: var(--ink);
   scrollbar-color: var(--ink-2) var(--paper);
 }
 ::selection { background: var(--band); color: var(--paper); }
 button, textarea { font: inherit; color: inherit; }
-code, .code { font-family: var(--mono); font-size: 15px; }
+code { font-family: var(--mono); font-size: inherit; }
 :focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
 [hidden] { display: none !important; }
 .vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.hint { margin: 0; font-size: 12px; line-height: 16px; color: var(--ink-2); text-wrap: pretty; }
 
 /* Band */
 .band {
@@ -57,7 +67,8 @@ code, .code { font-family: var(--mono); font-size: 15px; }
   color: var(--paper);
   min-width: 0;
 }
-.band h1 { margin: 0; font: inherit; font-weight: bold; letter-spacing: 0.24em; text-transform: uppercase; }
+.band h1 { display: flex; align-items: center; gap: 8px; margin: 0; font: 700 17px/24px var(--serif); }
+.band h1 svg { overflow: visible; }
 .band p { display: flex; gap: 20px; margin: 0; min-width: 0; white-space: nowrap; overflow: hidden; }
 .band p span { overflow: hidden; text-overflow: ellipsis; }
 
@@ -75,64 +86,54 @@ main {
   gap: 8px;
   min-height: 0;
   padding: var(--pad);
-  border-right: var(--rule) solid var(--ink);
-}
-.launch label b { font-weight: bold; }
-.editor { position: relative; flex: 1; min-height: 120px; border: var(--rule) solid var(--ink); }
-.editor textarea, .editor .mirror {
-  position: absolute;
-  inset: 0;
-  margin: 0;
-  padding: 6px 10px 6px 32px;
-  border: 0;
-  font: inherit;
-  line-height: 20px;
-  white-space: pre-wrap;
-  overflow-wrap: break-word;
-  scrollbar-gutter: stable;
-}
-.editor .mirror { overflow: hidden; color: transparent; pointer-events: none; }
-.editor .mirror div { position: relative; min-height: 20px; }
-.editor .mirror [data-n]::before {
-  content: attr(data-n);
-  position: absolute;
-  left: -26px;
-  width: 16px;
-  text-align: right;
-  color: var(--ink);
-  font-weight: bold;
-}
-.editor .mirror .over::before { color: var(--red); }
-.editor textarea {
-  width: 100%;
-  height: 100%;
-  resize: none;
-  background: transparent;
+  border-right: 1px solid var(--rule);
   overflow-y: auto;
   scrollbar-width: thin;
 }
-.editor textarea:focus-visible { outline-offset: 0; }
-.editor:has(textarea:disabled) { border-color: var(--ink-2); }
-.editor textarea:disabled { color: var(--ink-2); }
-.actions { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
-.actions p { margin: 0; min-height: 20px; }
+.launch h2 { margin: 0; font: 600 13px/18px var(--sans); }
+.launch .intro { display: grid; gap: 2px; }
+#tests { background: var(--surface); border: 1px solid var(--rule-strong); transition: border-color 120ms; }
+#tests:hover { border-color: var(--ink); }
+.tr { display: grid; grid-template-columns: 32px minmax(0, 1fr); padding-block: 7px; }
+.tr + .tr { border-top: 1px solid var(--rule); }
+.tr:focus-within { outline: 2px solid var(--blue); outline-offset: -2px; }
+.tr b { position: relative; top: 3px; text-align: center; font: 700 15px/22px var(--serif); }
+.tr:has(textarea:placeholder-shown) b { color: var(--ink-2); }
+.tr textarea {
+  width: 100%;
+  height: 24px;
+  padding: 1px 6px 1px 8px;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  font: 400 15px/22px var(--sans);
+  resize: none;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  caret-color: var(--blue);
+}
+.tr textarea::placeholder { color: var(--ink-2); opacity: 1; }
+.actions { display: flex; flex-direction: column; gap: 8px; }
+#why:empty { display: none; }
 
 .btn {
-  padding: 7px 20px;
-  border: var(--rule) solid var(--ink);
+  padding: 10px 16px;
+  border: 1px solid var(--ink);
   border-radius: 0;
-  background: var(--paper);
-  font-weight: bold;
+  background: var(--surface);
+  color: var(--ink);
+  font: 600 13px/18px var(--sans);
   cursor: pointer;
+  transition: background-color 120ms, border-color 120ms, color 120ms;
 }
-.btn:hover { background: var(--ink); color: var(--paper); }
+.btn:hover { background: var(--ink); color: var(--surface); }
 .btn.go { background: var(--green); border-color: var(--green); color: #fff; }
 .btn.go:hover { background: #2f6420; border-color: #2f6420; }
+.btn.sm { padding: 4px 12px; }
 .btn:disabled, .btn:disabled:hover {
   background: var(--paper);
-  border-color: var(--ink-2);
+  border-color: var(--rule);
   color: var(--ink-2);
-  font-weight: normal;
   cursor: not-allowed;
 }
 
@@ -146,40 +147,53 @@ main {
   display: grid;
   grid-template-columns: repeat(var(--cols), var(--fw));
   gap: var(--gap);
-  justify-content: start;
+  justify-content: center;
   align-content: center;
   height: 100%;
 }
-.frame { display: grid; grid-template-columns: var(--fw); min-width: 0; outline-offset: 4px; }
-.frame:not([data-state="unused"]) { cursor: zoom-in; }
-.frame:not([data-state="unused"]):not([data-enlarged]):hover .screen { outline: var(--rule) solid var(--ink); outline-offset: 2px; }
+.frame { --edge: var(--rule-strong); position: relative; display: grid; grid-template-columns: var(--fw); min-width: 0; }
+.frame[data-state="unused"] { --edge: var(--rule); }
 .cap {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   gap: 8px;
   height: var(--cap);
-  padding-bottom: 4px;
+  padding-bottom: 6px;
   white-space: nowrap;
   min-width: 0;
 }
-.cap .no { font-weight: bold; }
+.cap .no { font: 700 15px/22px var(--serif); }
 .cap .test { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.cap .state { font-weight: bold; font-style: italic; }
-.cap .back { padding: 0 10px; align-self: center; }
-.frame[data-state="unused"] .test { color: var(--ink-2); }
+.cap .state { font: italic 700 15px/22px var(--serif); }
+.cap .clock { min-width: 28px; text-align: right; font-size: 12px; line-height: 16px; color: var(--ink-2); }
+.cap .show-all { order: 4; }
+.cap .stop-part { order: 3; }
 .frame[data-state="unused"] .clock, .frame[data-state="unused"] .state { display: none; }
 .frame[data-state="running"] .state { color: var(--blue); }
 .frame[data-state="failed"] .state { color: var(--red); }
-.frame:not([data-enlarged]) .back { display: none; }
 
+.view { position: relative; min-height: 0; }
 .screen {
   position: relative;
   aspect-ratio: 16 / 9;
   width: 100%;
   overflow: hidden;
-  border: var(--rule) solid var(--ink);
-  background: var(--paper);
+  border: 1px solid var(--rule-strong);
+  background: var(--surface);
+  transition: border-color 120ms, background-color 120ms;
 }
+body[data-mode="real"] .frame:not([data-state="unused"]) .screen { background: #000; }
+.frame[data-state="unused"] .screen { border-color: var(--rule); background: var(--paper); }
+.frame:not([data-enlarged]) .view:hover .screen { border-color: var(--ink); }
+.enlarge {
+  position: absolute;
+  inset: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: zoom-in;
+}
+.frame[data-enlarged] .enlarge { display: none; }
 .screen iframe {
   position: absolute;
   inset: 0;
@@ -201,29 +215,45 @@ main {
   text-align: center;
   color: var(--ink-2);
 }
+.frame[data-state="unused"] .note { font-size: 12px; line-height: 16px; }
+body[data-mode="real"] .frame:not([data-state="unused"]) .note { color: #d3dbe3; }
 .note:empty { display: none; }
-.note.bad { color: var(--red); }
-.note.err {
-  inset: auto 0 0 0;
-  display: block;
-  padding: 6px 10px;
-  text-align: left;
-  background: var(--paper);
-  border-top: var(--rule) solid var(--ink);
-  color: var(--red);
+.frame .note.bad { color: #ff9a92; }
+
+/* The answer bar: over the foot of the screen on the wall, under the screen in the enlarged view */
+.bar {
+  position: absolute;
+  left: 1px;
+  right: 1px;
+  bottom: 1px;
+  display: none;
+  height: var(--bar);
+  margin: 0;
+  padding: 6px 12px;
+  background: var(--surface);
+  border-top: 1px solid var(--edge);
+  color: var(--ink);
+  font: italic 400 15px/22px var(--serif);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
+.bar[data-kind] { display: block; }
+.bar[data-kind="err"] { color: var(--red); font: 400 13px/22px var(--sans); }
+.bar:not([data-kind])::before { content: 'No answer yet'; color: var(--ink-2); font: 400 13px/22px var(--sans); }
 
 /* Step log */
 .part-log {
   position: relative;
   margin: 0;
-  padding: 0 10px 6px 6px;
-  list-style: none;
+  padding: 0 12px 8px 4px;
+  background: var(--surface);
   overflow-y: auto;
   scrollbar-width: thin;
   overscroll-behavior: contain;
 }
-.screen .part-log { position: absolute; inset: 0; }
+.screen .part-log { position: absolute; inset: 0; background: transparent; }
+.frame[data-state="unused"] .part-log::before { display: none; }
 /* The top inset stays clear when the log is scrolled: rows pass under it, never show through it */
 .part-log::before {
   content: '';
@@ -231,52 +261,103 @@ main {
   top: 0;
   z-index: 1;
   display: block;
-  height: 6px;
-  background: var(--paper);
+  height: 8px;
+  background: var(--surface);
 }
-body[data-mode="real"] .frame:not([data-enlarged]) > .part-log {
-  position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%);
-}
-.part-log li { display: grid; grid-template-columns: 38px 30px minmax(0, 1fr); max-width: 78ch; }
-.part-log .t { color: var(--ink-2); text-align: right; padding-right: 4px; }
-.part-log .m { color: var(--ink); }
-.part-log .m svg { display: block; margin: 0 auto; overflow: visible; }
-.part-log .x { overflow-wrap: anywhere; }
-.part-log .narr .x { font-style: italic; }
-.part-log .thought .x {
-  font-style: italic;
+.row { --lh: 20px; --xl: 18px; display: grid; grid-template-columns: 44px 28px minmax(0, 1fr); font-size: 13px; line-height: var(--xl); }
+.row .t { padding: calc((var(--lh) - 16px) / 2) 6px 0 0; text-align: right; font-size: 12px; line-height: 16px; color: var(--ink-2); }
+.row .m { height: var(--lh); }
+.row .m svg { display: block; margin: 0 auto; overflow: visible; }
+.row .x { padding-block: calc((var(--lh) - var(--xl)) / 2); overflow-wrap: anywhere; user-select: text; }
+.row.narr, .row.thought { --lh: 22px; --xl: 22px; padding-top: 6px; }
+.row.narr .t, .row.thought .t { padding-top: 2px; }
+.row.narr .x, .row.thought .x { font: italic 400 15px/22px var(--serif); }
+.row.thought .x {
   color: var(--ink-2);
   display: -webkit-box;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
   overflow: hidden;
 }
-.part-log .out .x { color: var(--ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.part-log .err .x, .part-log .err .m { color: var(--red); }
-.part-log .word { font-style: italic; }
-.part-log .out.final .x { white-space: normal; }
+.row.out { --lh: 16px; --xl: 16px; font-size: 12px; }
+.row.out .x { color: var(--ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.row.out.final .x { white-space: normal; }
+.row.err .x, .row.err .m { color: var(--red); }
+.row.final { --lh: 22px; --xl: 22px; padding-top: 2px; }
+.row.out.final { --lh: 22px; --xl: 18px; font-size: 13px; }
+.row .word { font: italic 700 15px/22px var(--serif); }
+.row.user { padding-top: 10px; }
+.row.user:not(:first-child) { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--rule); }
+.row.user .x { padding-left: 8px; border-left: 2px solid var(--ink); font-weight: 600; white-space: pre-wrap; }
+.row.in { animation: rise 160ms ease-out; }
+@keyframes rise { from { opacity: 0; transform: translateY(4px); } }
+body[data-mode="real"] .frame:not([data-enlarged]) .side {
+  position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%);
+}
+body[data-mode="mock"] .frame:not([data-enlarged]) .side { display: none; }
+
+/* Prompt */
+.prompt { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; }
+.prompt label { font-weight: 600; }
+.prompt textarea {
+  width: 100%;
+  height: 68px;
+  padding: 10px 12px;
+  border: 1px solid var(--rule-strong);
+  border-radius: 0;
+  background: var(--surface);
+  font: 400 15px/22px var(--sans);
+  resize: none;
+  caret-color: var(--blue);
+  transition: border-color 120ms;
+}
+.prompt textarea:hover { border-color: var(--ink); }
+.prompt textarea:disabled { border-color: var(--rule); background: var(--paper); color: var(--ink-2); }
+.prompt .row2 { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-width: 0; }
+.prompt .row2 .hint { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.prompt .row2 .btn { flex: none; }
 
 /* Enlarged */
+.wall[data-enlarged] { --cap: 44px; }
+.wall[data-enlarged], .wall[data-enlarged] .frames, .frame[data-enlarged] { cursor: zoom-out; }
+.frame[data-enlarged] > * { cursor: auto; }
 .wall[data-enlarged] .frame:not([data-enlarged]) { display: none; }
-.wall[data-enlarged] .frames {
-  --fw: min(100cqw, calc((100cqh - var(--cap)) * 16 / 9));
-  grid-template-columns: var(--fw);
-}
-.frame[data-enlarged] { cursor: zoom-out; }
+.frame[data-enlarged] .side { display: flex; flex-direction: column; gap: 12px; min-height: 0; }
+.frame[data-enlarged] .side .part-log { border: 1px solid var(--rule-strong); }
+.frame[data-enlarged] .side .part-log { flex: 1; min-height: 0; }
+.frame[data-enlarged] .side .prompt { padding-top: 4px; }
+.frame[data-enlarged] .cap .no, .frame[data-enlarged] .cap .state { font-size: 15px; }
+.frame[data-enlarged] .cap .test { font-size: 15px; line-height: 22px; }
+/* Real mode: the screen with its answer bar is one bordered block; the panel has the block's top and bottom */
 body[data-mode="real"] .wall[data-enlarged] .frames {
-  --fw: min(calc(100cqw - var(--gutter) - var(--pad)), calc((100cqh - var(--cap)) * 16 / 9));
-  grid-template-columns: calc(var(--fw) + var(--gutter) + var(--pad));
+  --fw: min(
+    calc(100cqw - var(--side) - var(--gap) - 2px),
+    calc((100cqh - var(--cap) - var(--bar) - 2px) * 16 / 9)
+  );
+  grid-template-columns: calc(var(--fw) + 2px + var(--gap) + var(--side));
+  grid-template-rows: auto;
 }
 body[data-mode="real"] .frame[data-enlarged] {
-  grid-template-columns: var(--fw) var(--gutter);
-  column-gap: var(--pad);
+  grid-template-columns: calc(var(--fw) + 2px) var(--side);
+  grid-template-rows: var(--cap) auto;
+  column-gap: var(--gap);
 }
+body[data-mode="real"] .frame[data-enlarged] .view { align-self: start; border: 1px solid var(--edge); background: var(--surface); }
+body[data-mode="real"] .frame[data-enlarged] .screen { border: 0; }
+body[data-mode="real"] .frame[data-enlarged] .bar { display: block; position: static; }
 body[data-mode="real"] .frame[data-enlarged] .cap { grid-column: 1 / -1; }
-body[data-mode="real"] .frame[data-enlarged] > .part-log {
-  contain: size;
-  border-top: var(--rule) solid var(--ink);
-  border-bottom: var(--rule) solid var(--ink);
+body[data-mode="real"] .frame[data-enlarged] .side { contain: size; }
+body[data-mode="mock"] .wall[data-enlarged] .frames {
+  grid-template-columns: min(100cqw, 760px);
+  grid-template-rows: minmax(0, 1fr);
 }
+body[data-mode="mock"] .frame[data-enlarged] {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: var(--cap) minmax(0, 1fr) auto;
+}
+body[data-mode="mock"] .frame[data-enlarged] .view { height: 100%; }
+body[data-mode="mock"] .frame[data-enlarged] .screen { aspect-ratio: auto; height: 100%; }
+body[data-mode="mock"] .frame[data-enlarged] .side { padding-top: 12px; }
 
 .offline { display: grid; place-content: center; justify-items: start; gap: 12px; height: 100%; max-width: 46ch; margin: 0 auto; }
 .offline p { margin: 0; }
@@ -289,54 +370,100 @@ body[data-mode="real"] .frame[data-enlarged] > .part-log {
   grid-template-columns: subgrid;
   grid-template-rows: 24px repeat(var(--parts), var(--row));
   padding-bottom: 8px;
-  border-top: var(--rule) solid var(--ink);
+  border-top: 1px solid var(--rule);
 }
-.score .legend, .score .lab { grid-column: 1; padding: 0 12px 0 var(--pad); border-right: var(--rule) solid var(--ink); }
-.legend { display: flex; align-items: center; gap: 10px; white-space: nowrap; overflow: hidden; color: var(--ink-2); }
-.legend span { display: inline-flex; align-items: center; gap: 4px; }
-.legend svg { color: var(--ink); overflow: visible; }
+.score #timeline-note, .score .lab { grid-column: 1; padding: 0 var(--pad); border-right: 1px solid var(--rule); }
+#timeline-note { display: flex; align-items: center; margin: 0; overflow: hidden; font-size: 12px; line-height: 12px; color: var(--ink-2); }
+.legend { margin-top: 4px; padding-top: 8px; border-top: 1px solid var(--rule); }
+.legend h3 { margin: 0; font: 600 13px/18px var(--sans); }
+.legend .what { margin: 0 0 8px; font: 400 12px/16px var(--sans); color: var(--ink-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.legend ul { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.legend li { display: grid; grid-template-columns: 44px 64px minmax(0, 1fr); column-gap: 8px; align-items: center; height: 24px; font: 400 13px/18px var(--sans); }
+.legend li b { font-weight: 600; color: var(--ink); }
+.legend li span { overflow: hidden; color: var(--ink-2); text-overflow: ellipsis; white-space: nowrap; }
+.legend li.sep { margin-top: 8px; }
+.legend svg { display: block; width: 44px; height: 24px; overflow: visible; color: var(--ink); }
+.legend .line { fill: currentColor; }
+.lab .now.stale { color: var(--ink-2); }
+#tip {
+  position: fixed; left: 0; top: 0; z-index: 10; max-width: 320px; padding: 4px 8px;
+  background: var(--ink); color: var(--paper); font: 400 12px/16px var(--sans);
+  overflow-wrap: anywhere; pointer-events: none; opacity: 0; transition: opacity 80ms;
+}
+#tip[data-on] { opacity: 1; }
+#tip.wide { max-width: 347px; }
+#tip .head { font-weight: 600; }
+#tip .body { margin-top: 2px; font-size: 13px; line-height: 18px; white-space: pre-line; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 10; overflow: hidden; }
+#tip code { font-family: var(--mono); }
+.lab .slot { flex: none; width: 16px; height: 20px; }
 .lab { display: flex; align-items: center; gap: 10px; min-width: 0; white-space: nowrap; }
-.lab b { flex: none; }
+.lab b { flex: none; font: 700 15px/22px var(--serif); }
+.lab.free b { color: var(--ink-2); }
 .lab .now { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.lab .now.narr, .lab .now.final { font-style: italic; }
+.lab .now.narr, .lab .now.final { font: italic 400 15px/22px var(--serif); }
 .lab .now.err { color: var(--red); }
 .lab .now.idle { color: var(--ink-2); }
 .score[data-focus] .lab:not([data-on]) { color: var(--ink-2); }
 .system { grid-column: 2; grid-row: 1 / -1; width: 100%; height: 100%; display: block; overflow: visible; }
-.system text { fill: var(--ink-2); font: 15px/20px var(--serif); font-variant-numeric: tabular-nums lining-nums; }
-.system .rule { stroke: currentColor; stroke-width: var(--rule); shape-rendering: crispEdges; }
+.system text { fill: var(--ink-2); font: 400 12px/16px var(--sans); font-variant-numeric: tabular-nums lining-nums; }
+.system .rule { stroke: currentColor; stroke-width: 1; shape-rendering: crispEdges; }
+.system .bars .rule { stroke: var(--rule-strong); }
 .system .seg { stroke-width: 2; }
+.system .seg.live { stroke: var(--blue); }
 .system .staff { color: var(--ink); }
 .system .staff.dim { color: #8597a9; }
-.system .staff[data-live] .seg { stroke: var(--blue); }
 .system .ring { fill: none; stroke: var(--red); stroke-width: 1.4; }
 .system .fail { color: var(--red); }
 .system .playhead { stroke: var(--blue); stroke-width: 2; }
+.system .tri { fill: var(--blue); }
 .stamp { transform-box: view-box; transform-origin: 0 0; animation: stamp 220ms cubic-bezier(0.16, 1, 0.3, 1); }
 @keyframes stamp { from { transform: scale(1.7); } to { transform: scale(1); } }
-@media (prefers-reduced-motion: reduce) { .stamp { animation: none; } }
+
+@media (prefers-reduced-motion: no-preference) {
+  ::view-transition-group(*) { animation-duration: 240ms; animation-timing-function: ease-out; }
+}
+/* Short windows: the legend gives up room in steps so the column still fits without scrolling */
+@media (max-height: 800px) {
+  .legend .what { display: none; }
+  .legend ul { gap: 2px; }
+  .legend li.sep { margin-top: 6px; }
+  .legend li { height: 22px; }
+  .legend svg { transform: scale(0.9); transform-origin: left center; }
+  .tr { padding-block: 4px; }
+  .launch { padding-block: 12px; gap: 6px; }
+  .actions { gap: 6px; }
+  .actions .btn { padding-block: 8px; }
+  .legend { margin-top: 2px; padding-top: 6px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}
 
 /* Narrow */
 @media (max-width: 700px) {
-  :root { --gutter: 40px; }
+  :root { --gutter: 64px; }
   body { display: block; height: auto; overflow: auto; }
-  .band { flex-wrap: wrap; min-height: 40px; padding-block: 10px; row-gap: 0; }
+  .band { flex-wrap: wrap; min-height: 48px; padding-block: 10px; row-gap: 0; }
   .band p { flex-wrap: wrap; column-gap: 16px; white-space: normal; }
   main { grid-template-columns: var(--gutter) minmax(0, 1fr); grid-template-rows: auto; }
   .launch { grid-column: 1 / -1; border-right: 0; }
-  .editor { flex: none; height: 168px; }
-  .actions p:empty { display: none; }
   .wall { grid-column: 1 / -1; container-type: inline-size; padding-top: 0; }
   .frames { --cols: 1 !important; --rows: 1 !important; --fw: 100cqw; height: auto; }
-  .wall[data-enlarged] .frame:not([data-enlarged]) { display: grid; }
-  body[data-mode="real"] .wall[data-enlarged] .frames { --fw: 100cqw; grid-template-columns: 100cqw; }
-  body[data-mode="real"] .frame[data-enlarged] { grid-template-columns: 100%; }
-  body[data-mode="real"] .frame[data-enlarged] > .part-log { contain: none; height: 220px; margin-top: 8px; }
-  .score { grid-template-rows: repeat(var(--parts), var(--row)) 24px 28px; }
-  .score .legend { grid-column: 1 / -1; grid-row: -2; border-right: 0; border-top: var(--rule) solid var(--ink); padding-top: 4px; }
+  .cap { height: auto; min-height: var(--cap); flex-wrap: wrap; row-gap: 4px; }
+  .wall[data-enlarged] { --cap: 40px; }
+  .frame[data-enlarged] .cap .test { flex: 1 1 calc(100% - 32px); white-space: normal; }
+  .frame[data-enlarged] .cap .state { margin-left: auto; }
+  body[data-mode] .wall[data-enlarged] .frames { --fw: 100cqw; grid-template-columns: 100cqw; grid-template-rows: auto; }
+  body[data-mode] .frame[data-enlarged] { grid-template-columns: 100%; grid-template-rows: auto; column-gap: 0; }
+  body[data-mode] .frame[data-enlarged] .view { height: auto; }
+  body[data-mode="mock"] .frame[data-enlarged] .screen { aspect-ratio: auto; height: min(60dvh, 420px); }
+  body[data-mode="real"] .frame[data-enlarged] .screen { aspect-ratio: 16 / 9; height: auto; }
+  body[data-mode] .frame[data-enlarged] .side { contain: none; padding-top: 12px; }
+  body[data-mode="real"] .frame[data-enlarged] .side .part-log { flex: none; height: 240px; }
+  #timeline-note { display: none; }
   .score .lab { padding: 0 0 0 var(--pad); }
   .lab .now { display: none; }
-  .system { grid-row: 1 / -3; }
 }
 </style>
 </head>
@@ -346,7 +473,7 @@ body[data-mode="real"] .frame[data-enlarged] > .part-log {
     <g id="k-head"><ellipse rx="5.1" ry="3.7" transform="rotate(-20)" fill="currentColor"/></g>
     <g id="k-look">
       <use href="#k-head"/>
-      <ellipse rx="3.4" ry="1.7" transform="rotate(-34)" style="fill: var(--paper)"/>
+      <ellipse rx="3.4" ry="1.7" transform="rotate(-34)" style="fill: var(--surface)"/>
     </g>
     <g id="k-point">
       <use href="#k-head"/>
@@ -373,41 +500,53 @@ body[data-mode="real"] .frame[data-enlarged] > .part-log {
 </svg>
 
 <header class="band">
-  <h1>ClickTest</h1>
-  <p><span id="mode"></span><span id="usage"></span></p>
+  <h1><svg width="14" height="26" viewBox="-7 -17 14 26" aria-hidden="true"><use href="#k-point"/></svg>ClickTest</h1>
+  <p><span id="mode"></span></p>
 </header>
 
 <main>
-  <section class="launch" aria-label="Launch">
-    <label for="tests"><b>Tests</b>, one per line</label>
-    <div class="editor">
-      <div class="mirror" aria-hidden="true"></div>
-      <textarea id="tests" spellcheck="false" aria-describedby="why"></textarea>
+  <section class="launch" aria-label="Tests">
+    <div class="intro">
+      <h2 id="tests-h">Tests</h2>
+      <p class="hint" id="hint">One desktop per test, all at once. Empty rows stay idle.</p>
     </div>
+    <div id="tests" role="group" aria-labelledby="tests-h" aria-describedby="hint"></div>
     <div class="actions">
-      <button id="run" class="btn go" type="button" disabled>Run</button>
+      <button id="run" class="btn go" type="button" aria-describedby="why" disabled>Run</button>
       <button id="stop" class="btn" type="button" hidden>Stop all</button>
-      <p id="why" aria-live="polite"></p>
+      <p id="why" class="hint"></p>
+      <p id="keys" class="hint">Enter next test · Shift+Enter new line · Ctrl+Enter run</p>
+    </div>
+    <div class="legend" id="legend">
+      <h3>Timeline marks</h3>
+      <p class="what">Each mark on the timeline is one step an agent took.</p>
+      <ul>
+        <li><svg viewBox="0 0 44 24" aria-hidden="true"><rect class="line" x="0" y="12" width="44" height="1"/><use href="#k-look" x="22" y="12.5"/></svg><b>look</b><span>screenshot, zoom or wait</span></li>
+        <li><svg viewBox="0 0 44 24" aria-hidden="true"><rect class="line" x="0" y="12" width="44" height="1"/><use href="#k-point" x="22" y="12.5"/></svg><b>point</b><span>click, move, scroll or drag</span></li>
+        <li><svg viewBox="0 0 44 24" aria-hidden="true"><rect class="line" x="0" y="12" width="44" height="1"/><use href="#k-type" x="21.5" y="12.5"/></svg><b>type</b><span>text or key presses</span></li>
+        <li><svg viewBox="0 0 44 24" aria-hidden="true"><rect class="line" x="0" y="12" width="44" height="1"/><use href="#k-command" x="22" y="12.5"/></svg><b>command</b><span>shell command or file edit</span></li>
+        <li class="sep"><svg viewBox="0 0 44 24" aria-hidden="true"><rect class="line" x="0" y="12" width="23" height="1"/><use href="#k-done" x="28" y="12.5"/></svg><b>done</b><span>the agent finished and answered</span></li>
+        <li><svg viewBox="0 0 44 24" aria-hidden="true"><rect class="line" x="0" y="12" width="22" height="1"/><use href="#k-stopped" x="28" y="12.5"/></svg><b>stopped</b><span>you stopped it</span></li>
+        <li><svg viewBox="0 0 44 24" aria-hidden="true"><rect class="line" x="0" y="12" width="22" height="1"/><use href="#k-failed" x="28" y="12.5"/></svg><b>failed</b><span>an error ended it</span></li>
+      </ul>
     </div>
   </section>
 
   <section class="wall" id="wall" aria-label="Desktops"></section>
 
-  <section class="score" id="score" style="--parts: 0" aria-label="Score">
-    <div class="legend">
-      <span><svg width="14" height="20" viewBox="-7 -11 14 20" aria-hidden="true"><use href="#k-look"/></svg>look</span>
-      <span><svg width="14" height="20" viewBox="-7 -11 14 20" aria-hidden="true"><use href="#k-point"/></svg>point</span>
-      <span><svg width="20" height="20" viewBox="-9 -11 20 20" aria-hidden="true"><use href="#k-type"/></svg>type</span>
-      <span><svg width="14" height="20" viewBox="-7 -11 14 20" aria-hidden="true"><use href="#k-command"/></svg>command</span>
-    </div>
+  <section class="score" id="score" style="--parts: 0" aria-label="Timeline">
+    <p id="timeline-note"></p>
     <svg class="system" id="system" role="img" aria-label="Score">
       <g class="bars"></g>
       <g class="staves"></g>
       <path class="bracket" fill="var(--ink)"/>
       <line class="playhead" visibility="hidden"/>
+      <path class="tri" visibility="hidden"/>
     </svg>
   </section>
 </main>
+<div id="tip" aria-hidden="true"></div>
+<p class="vh" id="live" role="status" aria-live="polite"></p>
 
 <script>
 const API = `${location.protocol}//${location.hostname}:8000/api`;
@@ -415,9 +554,9 @@ const SVG = 'http://www.w3.org/2000/svg';
 const EXAMPLES = {
   real: [
     'Compute 42 × 37 in the calculator',
-    "Read example.com's heading in Firefox",
-    'Run echo ClickTest-$((6*7)) in xterm',
-    'Compute 12 × 12 in the calculator',
+    "Find the painting 'Christ in the Wilderness' and show it in fullscreen",
+    'In an xterm window, write hello world in C, compile it and run it',
+    'Look up the VUAA.DE ETF price in Firefox',
   ],
   mock: [
     'Compute 42 × 37 in the calculator',
@@ -431,12 +570,18 @@ const TYPE = ['type', 'key', 'hold_key'];
 const STEPS = [1, 2, 5, 10, 15, 30, 60, 120, 300, 600, 900, 1800];
 const TIDY = [10, 15, 20, 30, 45, 60, 90, 120, 180, 240, 300, 450, 600, 900, 1200, 1800, 2700, 3600];
 const HALF = { look: 6, point: 6, command: 6, type: 11.5 };
-const NUMBERS = ['', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine'];
-const AXIS = 24, ROW = 30, X0 = 16, PAD_R = 22;
+const KINDS = {
+  look: 'screenshot, zoom or wait',
+  point: 'click, move, scroll or drag',
+  type: 'text or key presses',
+  command: 'shell command or file edit',
+};
+const NEW_TIMELINE = "Timeline restarted. Earlier steps are in the logs.";
+const AXIS = 24, ROW = 30, X0 = 16, PAD_R = 30;
 
 const $ = (sel, el = document) => el.querySelector(sel);
-const ta = $('#tests'), runBtn = $('#run'), stopBtn = $('#stop'), why = $('#why');
-const wall = $('#wall'), score = $('#score'), system = $('#system');
+const runBtn = $('#run'), stopBtn = $('#stop'), why = $('#why');
+const wall = $('#wall'), score = $('#score'), system = $('#system'), live = $('#live');
 const reduced = matchMedia('(prefers-reduced-motion: reduce)');
 
 let cfg = null;
@@ -448,10 +593,13 @@ let ticking = false;
 let lastSecond = -1;
 let shown = 10;
 let lastFrame = 0;
+let promptBox = null, showAllBtn = null, stopPartBtn = null;
+let runAt = 0;
 
 const mock = () => cfg?.mock_mode;
 const active = () => !!run && run.parts.some(p => !p.ended);
 const now = () => (run ? performance.now() - run.t0 : 0);
+const partOf = n => run?.parts.find(p => p.n === n);
 const clock = ms => {
   const s = Math.max(0, Math.floor(ms / 1000));
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
@@ -465,6 +613,13 @@ function el(tag, cls, text) {
   return node;
 }
 
+function button(cls, text, action) {
+  const b = el('button', cls, text);
+  b.type = 'button';
+  if (action) b.dataset.action = action;
+  return b;
+}
+
 function svgEl(tag, attrs = {}) {
   const node = document.createElementNS(SVG, tag);
   for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, v);
@@ -475,6 +630,11 @@ function markIcon(id, w, box) {
   const s = svgEl('svg', { width: w, height: 20, viewBox: box, 'aria-hidden': 'true' });
   s.append(svgEl('use', { href: `#k-${id}` }));
   return s;
+}
+
+function announce(text) {
+  live.textContent = '';
+  setTimeout(() => { live.textContent = text; }, 60);
 }
 
 /* What a tool call is, in a few words */
@@ -532,50 +692,48 @@ function fill(node, segs) {
 
 /* Agent text: **bold** and `code` only, everything else stays plain text */
 function md(text) {
-  return String(text).split(/(\*\*[^*]+\*\*|`[^`]+`)/).filter(Boolean).map(part => {
+  // A fenced block arrives flattened to one line: show it as inline code, without the fence or its language tag
+  return String(text).replace(/```[a-z]*\s+([^`]+?)\s*```/g, '`$1`').split(/(\*\*[^*]+\*\*|`[^`]+`)/).filter(Boolean).map(part => {
     if (part.startsWith('**') && part.endsWith('**') && part.length > 4) return [part.slice(2, -2), 'b'];
     if (part.startsWith('`') && part.endsWith('`') && part.length > 2) return [part.slice(1, -1), true];
     return [part];
   });
 }
 
-/* Launch box */
-function testLines() {
-  return ta.value.split('\n').map(s => s.trim()).filter(Boolean);
-}
+/* Launch box: row N is desktop N */
+const idlePh = n => `Desktop ${n}: empty, stays idle`;
+const fields = [1, 2, 3, 4].map(n => {
+  const f = el('textarea');
+  f.id = `test-${n}`;
+  f.rows = 1;
+  f.spellcheck = false;
+  f.placeholder = idlePh(n);
+  f.setAttribute('aria-label', `Test for desktop ${n}`);
+  const row = el('div', 'tr');
+  const no = el('b', '', String(n));
+  no.setAttribute('aria-hidden', 'true');
+  row.append(no, f);
+  $('#tests').append(row);
+  return f;
+});
+const testVals = () => fields.map(f => f.value.trim());
 
-function drawMirror() {
-  const mirror = $('.editor .mirror');
-  const max = cfg?.max_displays ?? Infinity;
-  let n = 0;
-  mirror.replaceChildren(...(ta.value + '\n').split('\n').slice(0, -1).map(line => {
-    const row = el('div', '', line || ' ');
-    if (line.trim()) {
-      row.dataset.n = ++n;
-      if (n > max) row.classList.add('over');
-    }
-    return row;
-  }));
-  mirror.scrollTop = ta.scrollTop;
+// One line tall, up to three, then it scrolls
+function grow(f) {
+  if (!f.clientWidth) return;
+  f.style.height = 'auto';
+  f.style.height = `${Math.min(Math.round(f.scrollHeight / 22), 3) * 22 + 2}px`;
 }
 
 function validate() {
-  drawMirror();
   if (!cfg) {
     runBtn.disabled = true;
     return;
   }
-  const n = testLines().length;
-  const max = cfg.max_displays;
-  let reason = '';
-  if (!n) reason = 'Write a test to run.';
-  else if (n > max) {
-    const extra = n - max;
-    reason = `${max} ${mock() ? 'agents' : 'desktops'}, ${n} tests. Remove ${NUMBERS[extra] || extra}.`;
-  }
-  runBtn.textContent = n && n <= max ? `Run ${n} test${n === 1 ? '' : 's'}` : 'Run';
-  runBtn.disabled = !!reason || active();
-  why.textContent = active() ? '' : reason;
+  const n = testVals().filter(Boolean).length;
+  runBtn.textContent = n ? `Run ${n} test${n === 1 ? '' : 's'}` : 'Run';
+  runBtn.disabled = !n || active();
+  why.textContent = n || active() ? '' : 'Write at least one test.';
 }
 
 /* Wall */
@@ -588,54 +746,161 @@ function buildWall() {
   frames = [];
 
   for (let i = 1; i <= n; i++) {
-    const f = el('section', 'frame');
+    const f = el('div', 'frame');
     f.dataset.part = i;
+    f.setAttribute('role', 'group');
+    f.setAttribute('aria-label', `Desktop ${i}`);
+    f.style.viewTransitionName = `frame-${i}`;
+
     const cap = el('div', 'cap');
-    const back = el('button', 'btn back', 'Show all');
-    back.type = 'button';
-    back.addEventListener('click', e => { e.stopPropagation(); toggle(0); });
-    cap.append(el('b', 'no', String(i)), el('span', 'test'), el('b', 'state'), el('span', 'clock'), back);
+    cap.append(el('b', 'no', String(i)), el('span', 'test'), el('b', 'state'), el('span', 'clock'));
 
     const screen = el('div', 'screen');
     screen.append(el('p', 'note'));
-    const log = el('ol', 'part-log');
-    log.setAttribute('role', 'log');
-    log.setAttribute('aria-label', `Part ${i} steps`);
-    if (mock()) screen.append(log);
-    f.append(cap, screen);
-    if (!mock()) f.append(log);
-
-    f.addEventListener('click', () => { if (f.dataset.state !== 'unused') toggle(enlarged === i ? 0 : i); });
-    f.addEventListener('keydown', e => {
-      if ((e.key === 'Enter' || e.key === ' ') && e.target === f && f.dataset.state !== 'unused') {
-        e.preventDefault();
-        toggle(enlarged === i ? 0 : i);
-      }
+    const log = el('div', 'part-log');
+    logResize.observe(log);
+    log.setAttribute('aria-label', `Desktop ${i} steps`);
+    const side = el('div', 'side');
+    (mock() ? screen : side).append(log);
+    const big = button('enlarge', '', 'enlarge');
+    big.addEventListener('click', () => setView(i));
+    const bar = el('p', 'bar');
+    // The button covers the frame on the wall, so the bar's popup follows the pointer over it
+    big.addEventListener('pointermove', e => {
+      const r = bar.dataset.kind ? bar.getBoundingClientRect() : null;
+      if (r && e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom) showTip(bar, e);
+      else if (tipFor === bar) hideTip();
     });
+    big.addEventListener('pointerleave', () => { if (tipFor === bar) hideTip(); });
+    const view = el('div', 'view');
+    view.append(screen, bar, big);
+
+    f.append(cap, view, side);
     frames.push(f);
     grid.append(f);
   }
   wall.replaceChildren(grid);
+  buildChrome();
   frames.forEach((_, i) => setFrame(i + 1, null));
-  $('.note', frames[0]).textContent = `Each test gets its own ${mock() ? 'agent' : 'desktop'}. Run starts them all at once.`;
+}
+
+/* The parts of the enlarged view that exist once and move into the frame that is enlarged */
+function buildChrome() {
+  showAllBtn = button('btn sm show-all', 'Show all', 'show-all');
+  showAllBtn.addEventListener('click', () => setView(0));
+  showAllBtn.title = 'Back to all four desktops (Esc, or click outside)';
+  showAllBtn.dataset.tip = 'Back to all desktops (Esc)';
+  stopPartBtn = button('btn sm stop-part', 'Stop', 'stop-part');
+  stopPartBtn.addEventListener('click', () => stopPart(partOf(enlarged)));
+
+  promptBox = el('div', 'prompt');
+  const label = el('label', '', 'Instruction');
+  label.htmlFor = 'prompt';
+  const input = el('textarea');
+  input.id = 'prompt';
+  input.rows = 2;
+  input.spellcheck = false;
+  input.setAttribute('aria-describedby', 'prompt-hint');
+  const row = el('div', 'row2');
+  const hint = el('p', 'hint');
+  hint.id = 'prompt-hint';
+  const send = button('btn go', 'Send');
+  send.id = 'send';
+  row.append(hint, send);
+  promptBox.append(label, input, row);
+
+  input.addEventListener('input', updateEnlarged);
+  input.addEventListener('keydown', e => {
+    if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
+      e.preventDefault();
+      sendPrompt();
+    }
+  });
+  send.addEventListener('click', sendPrompt);
+}
+
+function updateEnlarged() {
+  if (!enlarged) return;
+  $('label', promptBox).textContent = partOf(enlarged) ? 'Follow-up for this desktop' : 'Test for this desktop';
+  const input = $('#prompt'), send = $('#send');
+  const p = partOf(enlarged);
+  const busy = !!p && !p.ended;
+  stopPartBtn.hidden = !busy;
+  stopPartBtn.textContent = `Stop desktop ${enlarged}`;
+  input.disabled = busy;
+  input.placeholder = p ? 'What should it do next? It continues on this desktop' : 'Describe what this desktop should do';
+  send.disabled = busy || !input.value.trim();
+  const hint = $('#prompt-hint');
+  hint.textContent = busy
+    ? 'Running. Stop it to send a follow-up.'
+    : active() ? 'Enter sends. Joins the running timeline.' : 'Enter sends. Restarts the timeline.';
+  hint.dataset.tip = hint.textContent;
+}
+
+function sendPrompt() {
+  const input = $('#prompt');
+  const text = input.value.trim();
+  if (!enlarged || !text || input.disabled) return;
+  const n = enlarged;
+  input.value = '';
+  send(n, text);
+  const log = $('.part-log', frames[n - 1]);
+  log.focus({ preventScroll: true });
 }
 
 function setFrame(n, p) {
   const f = frames[n - 1];
   const state = p ? p.state : 'unused';
   f.dataset.state = state;
-  $('.test', f).textContent = p ? p.test : mock() ? 'No test' : 'Desktop free';
-  $('.test', f).title = p ? p.test : '';
+  $('.test', f).textContent = p ? p.test : '';
+  if (p) $('.test', f).dataset.tip = p.test;
+  else delete $('.test', f).dataset.tip;
   $('.state', f).textContent = state;
-  f.tabIndex = p ? 0 : -1;
-  f.setAttribute('aria-label', p ? `Part ${n}, ${state}: ${p.test}. Press Enter to ${enlarged === n ? 'show all' : 'enlarge'}.` : `Part ${n}, unused`);
+  const said = p?.said ? `: ${p.said.slice(0, 140)}` : '.';
+  const out = !p?.ended ? '' : state === 'done' ? `. Done${said}` : state === 'failed' ? `. Failed: ${(p.error || '').slice(0, 140)}` : '. Stopped.';
+  $('[data-action="enlarge"]', f).setAttribute('aria-label', `Enlarge desktop ${n}: ${p ? p.test : 'idle'}${out}`);
+  if (!p) {
+    $('.note', f).textContent = 'Idle. Click to give it a test.';
+    setBar(f, null);
+  }
+  if (enlarged === n) updateEnlarged();
 }
 
-function toggle(n) {
+function setBar(f, kind, segs) {
+  const b = $('.bar', f);
+  if (kind) b.dataset.kind = kind;
+  else delete b.dataset.kind;
+  b.replaceChildren();
+  if (kind) fill(b, segs);
+}
+
+/* Wall to enlarged and back: a view transition when the browser has it, an instant switch otherwise */
+function setView(n, { animate = true, focus = true } = {}) {
+  const was = enlarged;
+  const change = () => {
+    applyView(n);
+    if (!focus) return;
+    const target = n ? showAllBtn : $('[data-action="enlarge"]', frames[was - 1]);
+    target?.focus({ preventScroll: true });
+  };
+  if (animate && !reduced.matches && document.startViewTransition) document.startViewTransition(change);
+  else change();
+}
+
+function applyView(n) {
   enlarged = n;
   frames.forEach((f, i) => {
-    if (i + 1 === n) f.dataset.enlarged = 'true';
-    else delete f.dataset.enlarged;
+    const on = i + 1 === n;
+    f.toggleAttribute('data-enlarged', on);
+    if (on) f.dataset.enlarged = 'true';
+    const log = $('.part-log', f);
+    if (on) {
+      log.setAttribute('role', 'log');
+      log.tabIndex = 0;
+    } else {
+      log.removeAttribute('role');
+      log.removeAttribute('tabindex');
+    }
   });
   if (n) wall.dataset.enlarged = n;
   else delete wall.dataset.enlarged;
@@ -643,24 +908,38 @@ function toggle(n) {
   else delete score.dataset.focus;
   document.querySelectorAll('.lab').forEach(l => l.toggleAttribute('data-on', +l.dataset.label === n));
   staves.forEach((s, i) => s.g.classList.toggle('dim', !!n && i + 1 !== n));
-  if (run) run.parts.forEach(p => setFrame(p.n, p));
 
+  if (n) {
+    $('.cap', frames[n - 1]).append(showAllBtn, stopPartBtn);
+    $('.side', frames[n - 1]).append(promptBox);
+    $('#prompt').value = '';
+    updateEnlarged();
+  } else {
+    showAllBtn.remove();
+    stopPartBtn.remove();
+    promptBox.remove();
+  }
   frames.forEach(f => snap($('.part-log', f)));
-  frames[n - 1]?.focus({ preventScroll: true });
 }
 
 function addLog(p, cls, t, icon, segs) {
   const log = $('.part-log', frames[p.n - 1]);
   const stick = log.scrollHeight - log.scrollTop - log.clientHeight < 24;
-  const li = el('li', cls);
+  const row = el('div', `row ${cls} in`);
+  row.addEventListener('animationend', () => row.classList.remove('in'), { once: true });
   const m = el('span', 'm');
-  if (icon) m.append(markIcon(icon, 20, icon === 'type' ? '-9 -11 20 20' : '-10 -11 20 20'));
+  // Drawn at 0.8 so a stem never reaches the notehead of the row above it
+  if (icon) m.dataset.tip = KINDS[icon] ? `${icon}: ${KINDS[icon]}` : icon;
+  if (icon) m.append(markIcon(icon, 20, icon === 'type' ? '-11.5 -13.75 25 25' : '-12.5 -13.75 25 25'));
   const x = el('span', 'x');
   fill(x, segs);
-  li.append(el('span', 't', t === null ? '' : clock(t)), m, x);
-  log.append(li);
+  row.append(el('span', 't', t === null ? '' : clock(t)), m, x);
+  log.append(row);
   if (stick) snap(log);
 }
+
+// A log is hidden or tiny until its frame is enlarged; snap again whenever its box changes size
+const logResize = new ResizeObserver(entries => entries.forEach(e => snap(e.target)));
 
 /* Follow the newest entry. The view opens on a whole step (a timed row) at the normal top inset;
    the bottom is padded instead of cutting the top. */
@@ -671,7 +950,7 @@ function snap(log) {
   const inset = log.firstElementChild?.offsetTop ?? 0;
   const max = log.scrollHeight - log.clientHeight;
   if (max <= 0) { log.scrollTop = 0; return; }
-  const first = [...log.children].find(li => li.offsetTop - inset >= max && li.firstChild.textContent);
+  const first = [...log.children].find(r => r.offsetTop - inset >= max && r.firstChild.textContent);
   if (!first) { log.scrollTop = max; return; }
   const top = first.offsetTop - inset;
   log.style.paddingBottom = `${parseFloat(cs.paddingBottom) + top - max}px`;
@@ -688,31 +967,38 @@ function buildScore() {
   staves = [];
 
   for (let i = 1; i <= n; i++) {
-    const lab = el('div', 'lab');
+    const lab = el('div', 'lab free');
     lab.dataset.label = i;
     lab.style.gridRow = String(i + 1);
-    lab.append(el('b', '', String(i)), el('span', 'now idle'));
+    lab.append(el('b', '', String(i)), el('span', 'slot'), el('span', 'now idle'));
     score.insertBefore(lab, system);
 
     const g = svgEl('g', { class: 'staff', 'data-staff': i });
     const line = svgEl('line', { class: 'rule' });
-    const seg = svgEl('line', { class: 'seg', stroke: 'currentColor' });
+    const segs = svgEl('g');
     const ends = svgEl('g');
     const marks = svgEl('g');
-    g.append(line, seg, ends, marks);
+    g.append(line, segs, ends, marks);
     staffGroup.append(g);
-    staves.push({ g, line, seg, ends, marks });
+    staves.push({ g, line, segs, ends, marks });
   }
   resetScore();
 }
 
-function resetScore() {
+function resetScore(keep = false) {
   staves.forEach((s, i) => {
     s.ends.replaceChildren();
     s.marks.replaceChildren();
+    s.segs.replaceChildren();
     s.g.removeAttribute('data-live');
-    s.seg.setAttribute('visibility', 'hidden');
-    setNow(i + 1, mock() ? 'no test' : 'free', 'idle');
+    const lab = $(`.lab[data-label="${i + 1}"]`);
+    if (!keep) {
+      setNow(i + 1, '', 'idle');
+      $('.slot', lab).replaceChildren();
+      lab.classList.add('free');
+    } else if (!lab.classList.contains('free')) {
+      $('.now', lab).classList.add('stale');
+    }
   });
   layout();
   describeScore();
@@ -723,7 +1009,6 @@ function setNow(n, segs, cls = '') {
   if (!node) return;
   node.className = `now ${cls}`;
   fill(node, typeof segs === 'string' ? [[segs]] : segs);
-  node.title = node.textContent;
 }
 
 /* Time span of the system: steps up while running, settles on a tidy value after the run */
@@ -734,14 +1019,10 @@ function targetSpan() {
   return run.span;
 }
 
-function span() {
-  return shown;
-}
-
 function layout() {
   const width = system.clientWidth;
   if (!width || !staves.length) return;
-  const sp = span();
+  const sp = shown;
   const usable = width - X0 - PAD_R;
   const x = ms => X0 + (ms / 1000 / sp) * usable;
   const y = i => AXIS + i * ROW + ROW / 2;
@@ -753,7 +1034,7 @@ function layout() {
   for (let s = step; s <= sp; s += step) {
     const bx = Math.round(x(s * 1000)) + 0.5;
     parts.push(svgEl('line', { class: 'rule', x1: bx, x2: bx, y1: top, y2: bottom }));
-    const label = svgEl('text', { x: bx, y: 16, 'text-anchor': bx > width - 24 ? 'end' : 'middle' });
+    const label = svgEl('text', { x: bx, y: 13, 'text-anchor': bx > width - 24 ? 'end' : 'middle' });
     label.textContent = clock(s * 1000);
     parts.push(label);
   }
@@ -767,37 +1048,43 @@ function layout() {
   staves.forEach((s, i) => {
     const sy = Math.round(y(i)) + 0.5;
     s.line.setAttribute('x1', 8);
-    s.line.setAttribute('x2', width - PAD_R + 10);
+    s.line.setAttribute('x2', width - PAD_R + 14);
     s.line.setAttribute('y1', sy);
     s.line.setAttribute('y2', sy);
-    const p = run?.parts[i];
 
     // Marks keep their true time in data-t; on screen each is nudged right just enough to clear the one before
-    const start = s.ends.querySelector('[data-end="start"]');
-    let prev = start ? x(+start.dataset.t) : -Infinity, half = 1;
-    for (const mark of s.marks.children) {
+    const marks = [...s.marks.children];
+    const first = s.ends.querySelector('[data-end="start"]');
+    let prev = first ? x(+first.dataset.t) : -Infinity, half = 1;
+    for (const mark of marks) {
       const h = HALF[mark.dataset.kind] || 6;
       const mx = Math.max(x(+mark.dataset.t), prev + half + h + 2);
+      mark._x = mx;
       mark.setAttribute('transform', `translate(${mx} ${sy})`);
       prev = mx;
       half = h;
     }
-    let endX = null;
     for (const end of s.ends.children) {
-      const ex = end.dataset.end === 'start' ? x(+end.dataset.t) : Math.max(x(+end.dataset.t), prev + half + 8);
+      let ex = x(+end.dataset.t);
+      if (end.dataset.end !== 'start') {
+        let px = -Infinity, ph = 1;
+        for (const m of marks) {
+          if (+m.dataset.t <= +end.dataset.t) { px = m._x; ph = HALF[m.dataset.kind] || 6; }
+        }
+        ex = Math.max(ex, px + ph + 8);
+      }
+      end._x = ex;
       end.setAttribute('transform', `translate(${ex} ${sy})`);
-      if (end.dataset.end !== 'start') endX = ex;
     }
-    if (p && p.startT !== null) {
-      s.seg.setAttribute('x1', x(p.startT));
-      s.seg.setAttribute('x2', endX ?? x(now()));
-      s.seg.setAttribute('y1', sy);
-      s.seg.setAttribute('y2', sy);
-      s.seg.setAttribute('visibility', 'visible');
+    for (const seg of s.segs.children) {
+      seg.setAttribute('x1', x(+seg.dataset.t0));
+      seg.setAttribute('x2', seg._end ? seg._end._x : x(now()));
+      seg.setAttribute('y1', sy);
+      seg.setAttribute('y2', sy);
     }
   });
 
-  const head = $('.playhead', system);
+  const head = $('.playhead', system), tri = $('.tri', system);
   if (active()) {
     const px = x(now());
     head.setAttribute('x1', px);
@@ -805,13 +1092,19 @@ function layout() {
     head.setAttribute('y1', AXIS);
     head.setAttribute('y2', bottom + 4);
     head.setAttribute('visibility', 'visible');
+    tri.setAttribute('d', `M${px - 4.5} 17H${px + 4.5}L${px} 24Z`);
+    tri.setAttribute('visibility', 'visible');
   } else {
     head.setAttribute('visibility', 'hidden');
+    tri.setAttribute('visibility', 'hidden');
   }
 }
 
 function placeOnStaff(p, group, id, t, extra = {}) {
   const g = svgEl('g', { 'data-t': Math.round(t), ...(group === staves[p.n - 1].ends ? { 'data-end': id } : {}), ...extra });
+  const end = group === staves[p.n - 1].ends;
+  const [hw, hh] = end ? [24, 30] : extra['data-kind'] === 'type' ? [23, 24] : [18, 24];
+  g.append(svgEl('rect', { x: -hw / 2, y: -hh / 2, width: hw, height: hh, fill: 'transparent' }));
   const inner = svgEl('g', { class: extra['data-kind'] && !reduced.matches ? 'stamp' : '' });
   inner.append(svgEl('use', { href: `#k-${id}` }));
   g.append(inner);
@@ -820,10 +1113,10 @@ function placeOnStaff(p, group, id, t, extra = {}) {
 }
 
 function describeScore() {
-  const words = staves.map((_, i) => {
-    const p = run?.parts[i];
-    if (!p) return `part ${i + 1} has no test`;
-    const steps = staves[i].marks.children.length;
+  const words = staves.map((s, i) => {
+    const p = partOf(i + 1);
+    if (!p || p.old) return `part ${i + 1} has no test`;
+    const steps = s.marks.children.length;
     return `part ${i + 1} ${p.state}, ${steps} step${steps === 1 ? '' : 's'}`;
   });
   system.setAttribute('aria-label', `Score of ${staves.length} parts on one time axis: ${words.join('; ')}.`);
@@ -832,55 +1125,104 @@ function describeScore() {
 /* Run */
 function part(n, test) {
   return {
-    n, test, sid: null, state: 'starting', startT: null, endT: null,
+    n, test, sid: null, state: 'starting', startT: null, endT: null, off: 0, old: false,
     ended: false, stop: false, said: '', ctrl: new AbortController(), token: null, error: null,
+    seg: null, startEl: null, endEl: null,
   };
 }
 
-async function startRun() {
-  const tests = testLines();
-  if (!cfg || !tests.length || tests.length > cfg.max_displays || active()) return;
+/* Nothing is running: time zero is now and every staff is cleared. Finished parts keep their frames. */
+function beginTimeline(keep = false) {
+  const kept = run ? run.parts : [];
+  kept.forEach(p => { p.old = true; p.startT = null; p.endT = null; });
+  run = { t0: performance.now(), endT: null, span: TIDY[0], parts: kept };
+  shown = TIDY[0];
+  lastSecond = -1;
+  resetScore(keep);
+  $('#timeline-note').textContent = keep ? NEW_TIMELINE : '';
+}
 
-  toggle(0);
+/* A part starts on the current timeline, at the current time */
+function beginPart(p) {
+  const f = frames[p.n - 1];
+  p.off = now();
+  $('.clock', f).textContent = '0:00';
+  const note = $('.note', f);
+  note.className = 'note';
+  setBar(f, null);
+  note.textContent = !mock() && !$('iframe', f) ? `Desktop ${p.n} is starting.` : '';
+  setFrame(p.n, p);
+  setNow(p.n, 'starting', 'idle');
+  $(`.lab[data-label="${p.n}"]`).classList.remove('free');
+  $(`.lab[data-label="${p.n}"] .slot`).replaceChildren();
+  describeScore();
+}
+
+async function createSession(p) {
+  if (p.sid || p.ended) return;
+  try {
+    const r = await fetch(`${API}/sessions`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ title: p.test.slice(0, 120) }),
+    });
+    if (!r.ok) throw new Error(`The server answered ${r.status} when creating the test.`);
+    p.sid = (await r.json()).id;
+  } catch (e) {
+    fail(p, e.message.startsWith('The server') ? e.message : 'The server could not be reached. Check that the stack is running, then press Run.');
+  }
+}
+
+function go(p) {
+  if (p.stop && !p.ended) finish(p, 'stopped');
+  if (!p.ended) stream(p);
+}
+
+async function startRun() {
+  const tests = testVals();
+  if (!cfg || !tests.some(Boolean) || active()) return;
+  runAt = performance.now();
+
+  setView(0, { animate: false, focus: false });
   frames.forEach((f, i) => {
     const screen = $('.screen', f);
     screen.querySelector('iframe')?.remove();
     screen.removeAttribute('data-connected');
-    const note = $('.note', f);
-    note.className = 'note';
-    note.textContent = '';
     $('.part-log', f).replaceChildren();
-    $('.clock', f).textContent = '0:00';
     setFrame(i + 1, null);
   });
-  run = { t0: performance.now(), endT: null, span: TIDY[0], parts: tests.map((t, i) => part(i + 1, t)) };
-  shown = TIDY[0];
-  resetScore();
-  run.parts.forEach(p => {
-    setFrame(p.n, p);
-    setNow(p.n, 'starting', 'idle');
-    if (!mock()) $('.note', frames[p.n - 1]).textContent = `Desktop ${p.n} is starting.`;
-  });
+  run = null;
+  fields.forEach((f, i) => { f.placeholder = idlePh(i + 1); });
+  beginTimeline();
+  const parts = tests.map((t, i) => t && part(i + 1, t)).filter(Boolean);
+  run.parts.push(...parts);
+  parts.forEach(beginPart);
   setRunning(true);
+  announce(`${parts.length} of ${cfg.max_displays} running`);
   tick();
 
-  await Promise.all(run.parts.map(async p => {
-    try {
-      const r = await fetch(`${API}/sessions`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ title: p.test.slice(0, 120) }),
-      });
-      if (!r.ok) throw new Error(`The server answered ${r.status} when creating the test.`);
-      p.sid = (await r.json()).id;
-    } catch (e) {
-      fail(p, e.message.startsWith('The server') ? e.message : 'The server could not be reached.');
-    }
-  }));
-  run.parts.forEach(p => {
-    if (p.stop && !p.ended) finish(p, 'stopped');
-    if (!p.ended) stream(p);
-  });
+  await Promise.all(parts.map(createSession));
+  parts.forEach(go);
+}
+
+/* One more instruction for one desktop: a follow-up in its session, or a first test on a free desktop */
+async function send(n, text) {
+  const old = partOf(n);
+  if (!cfg || !text || (old && !old.ended)) return;
+  if (!old && !fields[n - 1].value.trim()) fields[n - 1].placeholder = 'Started from the desktop view';
+  const fresh = !active() && !!run;
+  if (!active()) beginTimeline(fresh);
+  const p = part(n, text);
+  if (old) { p.sid = old.sid; p.token = old.token; }
+  run.parts = run.parts.filter(q => q.n !== n).concat(p).sort((a, b) => a.n - b.n);
+  beginPart(p);
+  addLog(p, 'user', now(), null, [[text]]);
+  setRunning(true);
+  announce(`${fresh ? "New timeline. Earlier steps are still in each desktop's log. " : ''}Desktop ${n} started, ${runLevel()}`);
+  tick();
+
+  await createSession(p);
+  go(p);
 }
 
 async function stream(p) {
@@ -920,11 +1262,11 @@ async function stream(p) {
       }
     }
   } catch (e) {
-    if (!p.stop) fail(p, 'Lost the connection to the server.');
+    if (!p.stop) fail(p, 'Lost the connection to the server. The agent may still be working; press Run to start again.');
   } finally {
     if (!p.ended && run === runRef) {
       if (p.stop) finish(p, 'stopped');
-      else fail(p, 'The run ended without a result.');
+      else fail(p, 'The agent finished without saying whether the test passed. Run it again or send a follow-up.');
     }
   }
 }
@@ -933,17 +1275,22 @@ function handle(p, { type, data = {} }) {
   if (p.ended) return;
   const t = now();
   const staff = staves[p.n - 1];
+  const f = frames[p.n - 1];
 
   switch (type) {
-    case 'message_started':
+    case 'message_started': {
       p.startT = t;
-      placeOnStaff(p, staff.ends, 'start', t);
+      p.startEl = placeOnStaff(p, staff.ends, 'start', t);
+      p.seg = svgEl('line', { class: 'seg live', stroke: 'currentColor', 'data-t0': Math.round(t) });
+      staff.segs.append(p.seg);
       staff.g.setAttribute('data-live', '');
-      if (mock()) p.state = 'running';
-      else openDesktop(p);
+      if (mock() || $('.screen', f).hasAttribute('data-connected')) p.state = 'running';
+      else if (!$('iframe', f)) openDesktop(p);
       setFrame(p.n, p);
-      setNow(p.n, 'started');
+      setNow(p.n, p.state === 'running' ? 'running' : 'starting', 'idle');
+      describeScore();
       break;
+    }
     case 'thinking':
       if (data.thinking) addLog(p, 'thought', t, null, md(oneLine(data.thinking)));
       break;
@@ -956,7 +1303,7 @@ function handle(p, { type, data = {} }) {
       break;
     case 'tool_use': {
       const d = describe(data);
-      const mark = placeOnStaff(p, staff.marks, d.kind, t, { 'data-kind': d.kind, 'data-id': data.id || '' });
+      placeOnStaff(p, staff.marks, d.kind, t, { 'data-kind': d.kind, 'data-id': data.id || '', 'data-label': d.segs.map(x => x[0]).join('') });
       addLog(p, 'act', t, d.kind, d.segs);
       setNow(p.n, d.segs);
       layout();
@@ -966,7 +1313,10 @@ function handle(p, { type, data = {} }) {
     case 'tool_result':
       if (data.error) {
         const mark = [...staff.marks.children].find(m => m.dataset.id && m.dataset.id === data.tool_use_id);
-        if (mark) mark.append(svgEl('circle', { class: 'ring', r: 8.5 }));
+        if (mark) {
+          mark.append(svgEl('circle', { class: 'ring', r: 8.5 }));
+          mark.dataset.err = String(data.error).split('\n').find(l => l.trim())?.trim() || 'error';
+        }
         addLog(p, 'out err', null, null, [[oneLine(data.error)]]);
       } else if (data.output) {
         addLog(p, 'out', null, null, [[oneLine(data.output)]]);
@@ -1001,7 +1351,7 @@ async function openDesktop(p) {
     }
     p.token = new URL(vnc_url, location.href).searchParams.get('token');
     const frame = el('iframe');
-    frame.title = `Desktop ${p.n}`;
+    frame.title = `Desktop ${p.n}, live view`;
     frame.src = vnc_url;
     frame.tabIndex = -1;
     frame.setAttribute('sandbox', 'allow-scripts allow-same-origin');
@@ -1020,11 +1370,12 @@ addEventListener('message', ({ data }) => {
   if (data.state === 'connected') {
     screen.dataset.connected = '';
     if (!p.error) $('.note', f).textContent = '';
-    if (p.state === 'starting') {
+    if (p.state === 'starting' && p.startT !== null) {
       p.state = 'running';
+      const lab = $(`.lab[data-label="${p.n}"] .now`);
+      if (lab.textContent === 'starting') setNow(p.n, 'running', 'idle');
       setFrame(p.n, p);
       describeScore();
-      updateBand();
     }
   }
 });
@@ -1037,11 +1388,16 @@ function fail(p, message) {
   setNow(p.n, message, 'err');
   const note = $('.note', frames[p.n - 1]);
   if (!mock()) {
-    note.className = $('.screen', frames[p.n - 1]).hasAttribute('data-connected') ? 'note err' : 'note bad';
-    note.textContent = message;
+    if ($('.screen', frames[p.n - 1]).hasAttribute('data-connected')) setBar(frames[p.n - 1], 'err', [[message]]);
+    else {
+      note.className = 'note bad';
+      note.textContent = message;
+    }
   }
   finish(p, 'failed');
 }
+
+const runLevel = () => `${run.parts.filter(p => !p.ended).length} of ${cfg.max_displays} running`;
 
 function finish(p, state) {
   if (p.ended) return;
@@ -1050,60 +1406,76 @@ function finish(p, state) {
   p.endT = now();
   const staff = staves[p.n - 1];
   staff.g.removeAttribute('data-live');
+  p.seg?.classList.remove('live');
   if (p.startT !== null || state !== 'stopped') {
     if (p.startT === null) p.startT = p.endT;
-    if (p.endT - p.startT < 400) staff.ends.replaceChildren();
-    placeOnStaff(p, staff.ends, state, p.endT);
+    if (!p.seg) {
+      p.seg = svgEl('line', { class: 'seg', stroke: 'currentColor', 'data-t0': Math.round(p.startT) });
+      staff.segs.append(p.seg);
+    }
+    if (p.endT - p.startT < 400) p.startEl?.remove();
+    p.endEl = placeOnStaff(p, staff.ends, state, p.endT, { 'data-out': p.n });
+    $(`.lab[data-label="${p.n}"] .slot`).replaceChildren(markIcon(state, 16, '-8 -11 16 20'));
+    p.seg._end = p.endEl;
   }
-  if (state === 'stopped' && !$('.part-log li.final', frames[p.n - 1])) {
+  if (state === 'stopped' && !$('.part-log .final', frames[p.n - 1])) {
     addLog(p, 'final', p.endT, 'stopped', [['stopped', 'state']]);
     setNow(p.n, 'stopped');
   }
   setFrame(p.n, p);
-  $('.clock', frames[p.n - 1]).textContent = clock(p.endT);
+  if (!mock() && state === 'done' && p.said) setBar(frames[p.n - 1], 'ans', md(oneLine(p.said)));
+  $('.clock', frames[p.n - 1]).textContent = clock(p.endT - p.off);
+  announce(`Desktop ${p.n} ${state === 'done' ? 'finished' : state}. ${active() ? runLevel() : 'None running'}.`);
 
   if (!active()) {
-    run.endT = Math.max(...run.parts.map(q => q.endT));
+    run.endT = Math.max(...run.parts.filter(q => q.endT !== null).map(q => q.endT));
     setRunning(false);
     tick();
   }
   layout();
   describeScore();
-  updateBand();
+  updateEnlarged();
+}
+
+async function stopPart(p) {
+  if (!p || p.ended) return;
+  p.stop = true;
+  if (!p.sid) return;
+  try {
+    const r = await fetch(`${API}/sessions/${p.sid}/abort`, { method: 'POST' });
+    if (r.status === 404) p.ctrl.abort();
+  } catch {
+    p.ctrl.abort();
+  }
+  setTimeout(() => { if (!p.ended) p.ctrl.abort(); }, 5000);
 }
 
 function stopAll() {
-  if (!run) return;
-  run.parts.forEach(async p => {
-    if (p.ended) return;
-    p.stop = true;
-    if (!p.sid) return;
-    try {
-      const r = await fetch(`${API}/sessions/${p.sid}/abort`, { method: 'POST' });
-      if (r.status === 404) p.ctrl.abort();
-    } catch {
-      p.ctrl.abort();
-    }
-    setTimeout(() => { if (!p.ended) p.ctrl.abort(); }, 5000);
-  });
+  run?.parts.forEach(stopPart);
 }
 
 function setRunning(on) {
   runBtn.hidden = on;
   stopBtn.hidden = !on;
-  ta.disabled = on;
+  $('#keys').style.visibility = on ? 'hidden' : '';
   if (on && document.activeElement === runBtn) stopBtn.focus();
   if (!on && document.activeElement === stopBtn) runBtn.focus();
   validate();
-  updateBand();
 }
 
 function updateBand() {
-  const max = cfg?.max_displays ?? 0;
-  const busy = run ? run.parts.filter(p => !p.ended).length : 0;
+  const mode = $('#mode');
   if (!cfg) return;
-  $('#mode').textContent = mock() ? 'mock agents, no desktops' : cfg.model || 'Claude computer use';
-  $('#usage').textContent = busy ? `${busy} of ${max} ${mock() ? 'agents running' : 'desktops busy'}` : '';
+  if (mock()) {
+    mode.textContent = 'demo mode';
+    mode.dataset.tip = 'Scripted agents and no real desktops. Start the stack with an API key for real ones.';
+  } else if (cfg.model) {
+    mode.textContent = cfg.model;
+    mode.dataset.tip = 'The Claude model the agents run on';
+  } else {
+    mode.textContent = 'Claude computer use';
+    delete mode.dataset.tip;
+  }
 }
 
 function tick() {
@@ -1115,7 +1487,7 @@ function tick() {
     const second = Math.floor(t / 1000);
     if (second !== lastSecond) {
       lastSecond = second;
-      run.parts.forEach(p => { if (!p.ended) $('.clock', frames[p.n - 1]).textContent = clock(t); });
+      run.parts.forEach(p => { if (!p.ended) $('.clock', frames[p.n - 1]).textContent = clock(t - p.off); });
       if (reduced.matches) layout();
     }
     const target = targetSpan();
@@ -1125,7 +1497,7 @@ function tick() {
     if (reduced.matches) {
       if (shown !== target) { shown = target; layout(); }
     } else {
-      shown = Math.abs(target - shown) < 0.01 ? target : shown + (target - shown) * (1 - Math.exp(-dt / 140));
+      shown = Math.abs(target - shown) < 0.01 ? target : shown + (target - shown) * (1 - Math.exp(-dt / 90));
       layout();
     }
     if (active() || shown !== target) requestAnimationFrame(step);
@@ -1147,40 +1519,118 @@ async function init() {
     return;
   }
   document.body.dataset.mode = cfg.mock_mode ? 'mock' : 'real';
-  if (!ta.value.trim()) ta.value = EXAMPLES[cfg.mock_mode ? 'mock' : 'real'].slice(0, cfg.max_displays).join('\n');
+  if (!testVals().some(Boolean)) fields.forEach((f, i) => { f.value = EXAMPLES[cfg.mock_mode ? 'mock' : 'real'][i]; });
+  fields.forEach(grow);
+  document.fonts.ready.then(() => fields.forEach(grow));
   buildWall();
   buildScore();
   updateBand();
   validate();
+  $('#timeline-note').textContent = 'One line per desktop. Time runs left to right.';
 }
 
 function updateBandOffline(text) {
   $('#mode').textContent = text;
-  $('#usage').textContent = '';
+  delete $('#mode').dataset.tip;
 }
 
 function showOffline() {
   const box = el('div', 'offline');
-  box.append(el('p', '', `The ClickTest server at ${location.hostname}:8000 is not answering. Start the stack with docker compose up, then retry.`));
-  const retry = el('button', 'btn', 'Retry');
-  retry.type = 'button';
+  box.append(el('p', '', `ClickTest cannot reach its server at ${location.hostname}:8000. Run docker compose up, then press Retry.`));
+  const retry = button('btn', 'Retry');
   retry.addEventListener('click', () => { wall.replaceChildren(); init(); });
   box.append(retry);
   wall.replaceChildren(box);
   updateBandOffline('server not answering');
-  why.textContent = 'Waiting for the server.';
+  why.textContent = 'Cannot run: the server is not answering.';
   runBtn.disabled = true;
 }
 
-ta.addEventListener('input', validate);
-ta.addEventListener('scroll', () => { $('.editor .mirror').scrollTop = ta.scrollTop; });
-ta.addEventListener('keydown', e => {
-  if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); startRun(); }
+fields.forEach((f, i) => {
+  f.addEventListener('input', () => { grow(f); validate(); });
+  f.addEventListener('keydown', e => {
+    if (e.key !== 'Enter' || e.isComposing) return;
+    if (e.ctrlKey || e.metaKey) { e.preventDefault(); startRun(); }
+    else if (!e.shiftKey) { e.preventDefault(); (fields[i + 1] || (runBtn.hidden ? stopBtn : runBtn)).focus(); }
+  });
 });
 runBtn.addEventListener('click', startRun);
-stopBtn.addEventListener('click', stopAll);
-addEventListener('keydown', e => { if (e.key === 'Escape' && enlarged) toggle(0); });
-new ResizeObserver(() => { layout(); drawMirror(); }).observe(system);
+stopBtn.addEventListener('click', () => { if (performance.now() - runAt > 600) stopAll(); });
+addEventListener('keydown', e => { if (e.key === 'Escape' && enlarged) setView(0); });
+
+/* A plain click on the empty paper of the enlarged view goes back to the wall, like Show all */
+let paperDown = false;
+const onPaper = e => e.button === 0 && !!enlarged && [wall, wall.firstElementChild, frames[enlarged - 1]].includes(e.target);
+const frameSelection = () => {
+  const s = getSelection();
+  return !!enlarged && !!s && !s.isCollapsed && frames[enlarged - 1].contains(s.anchorNode);
+};
+wall.addEventListener('pointerdown', e => { paperDown = onPaper(e) && !frameSelection(); });
+wall.addEventListener('click', e => {
+  const ok = paperDown && onPaper(e) && !frameSelection();
+  paperDown = false;
+  if (ok) setView(0);
+});
+new ResizeObserver(() => { layout(); fields.forEach(grow); }).observe(system);
+
+/* One tooltip for the page: staff marks and log icons */
+const tip = $('#tip');
+const clipped = n => n.scrollWidth > n.clientWidth;
+function tipText(n) {
+  const d = n.dataset;
+  if (d.tip) return n.matches('.test, #prompt-hint') && !clipped(n) ? '' : d.tip;
+  const at = clock(+d.t);
+  if (d.end) return `${at} · test begins`;
+  return `${at} · ${d.kind} · ${d.label}${d.err ? ' · failed: ' + d.err : ''}`;
+}
+
+/* What a desktop did: its outcome, with the agent's own final words */
+function outcome(p) {
+  const head = el('div', 'head', `Desktop ${p.n} · ${p.state}${p.endT === null ? '' : ' · ' + clock(p.endT)}`);
+  const body = el('div', 'body');
+  if (p.state === 'stopped') body.textContent = 'Stopped by you before it finished. Its steps so far are in the log.';
+  else if (p.state === 'failed') body.textContent = p.error;
+  else fill(body, md(p.said || 'none given.'));
+  const box = el('div');
+  box.append(head, body);
+  return box;
+}
+
+function tipContent(n) {
+  const d = n.dataset;
+  const lab = n.matches('.lab'), word = n.matches('.state'), bar = n.matches('.bar');
+  const p = d.out ? partOf(+d.out) : lab ? partOf(+d.label) : word || bar ? partOf(+n.closest('[data-part]').dataset.part) : null;
+  if (bar) return d.kind && p?.ended ? outcome(p) : '';
+  if (p?.ended) return outcome(p);
+  if (lab) return $('.now', n).textContent;
+  return word ? '' : tipText(n);
+}
+
+let tipFor = null;
+function hideTip() {
+  tip.removeAttribute('data-on');
+  tipFor = null;
+}
+
+function showTip(n, e) {
+  if (tipFor === n) return;
+  const c = tipContent(n);
+  if (!c) { hideTip(); return; }
+  tipFor = n;
+  tip.toggleAttribute('data-on', true);
+  tip.classList.toggle('wide', typeof c !== 'string');
+  tip.replaceChildren(c);
+  const r = n.getBoundingClientRect(), w = tip.offsetWidth, h = tip.offsetHeight;
+  const cx = n.matches('.lab, .test, .bar') ? e.clientX : r.left + r.width / 2;
+  const y = r.top - h - 4 < 4 ? r.bottom + 4 : r.top - h - 4;
+  tip.style.transform = `translate(${Math.max(16, Math.min(cx - w / 2, innerWidth - w - 16))}px, ${Math.max(4, Math.min(y, innerHeight - h - 4))}px)`;
+}
+
+document.addEventListener('pointerover', e => {
+  const n = e.target.closest?.('[data-tip], .staff [data-t], .lab, .cap .state, .bar');
+  hideTip();
+  if (n) showTip(n, e);
+});
 init();
 </script>
 </body>
