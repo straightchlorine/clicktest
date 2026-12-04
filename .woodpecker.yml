@@ -49,6 +49,9 @@ steps:
       dockerfile: docker/Dockerfile.clicktest
       context: .
       platforms: linux/amd64
+      # Off: buildx would otherwise attach a provenance attestation;
+      # GHCR lists this as a second, "unknown/unknown" platform on the package page.
+      provenance: false
       repo:
         - docker.io/straightchlorine/clicktest
         - ghcr.io/straightchlorine/clicktest

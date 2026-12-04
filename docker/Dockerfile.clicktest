@@ -1,7 +1,10 @@
 # ClickTest: FastAPI backend + web UI + a virtual desktop (Xvfb/noVNC) for
 # Anthropic's computer-use tools. MOCK_MODE=true runs it without an API key.
 
-FROM --platform=linux/amd64 python:3.11-bookworm
+# The target platform is chosen by the build invocation
+# (compose `platform:`, buildx `--platform`).
+# Pinning constant here would enforce the arch, even if the build asks for another.
+FROM python:3.11-bookworm
 
 ARG USERNAME=computeruse
 ARG HOME=/home/$USERNAME
