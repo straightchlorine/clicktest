@@ -1,211 +1,151 @@
-# ClickTest - Automated Visual Testing for Desktop Applications
+<h1 align="center">ClickTest</h1>
 
-**Automated visual regression testing for Electron and desktop applications using AI agents.**
+<div align="center">
 
-ClickTest automates GUI testing of desktop applications by recording user
-interactions, capturing visual states, and detecting regressions.
+[Codeberg](https://codeberg.org/piotrkrzysztof/clicktest)
 
-## Core Features
+GUI tests written in plain language, each carried out by a Claude agent on a virtual desktop of its own.
 
-- **Visual Regression Detection** - Automatically compare screenshots, detect UI changes
-- **Non-blocking Concurrent Testing** - Run multiple app tests in parallel without interference
-- **Real-time Streaming** - Watch test progress in real-time as it happens
-- **Screenshot Evidence** - Every action captured with visual proof
-- **Flexible Test Scenarios** - Define click sequences, form filling, navigation workflows
-- **Persistent Test History** - Track test results over time, identify flaky tests
-- **Docker Ready** - Full containerized setup for local and CI/CD environments
+</div>
 
-## Installation
+<p align="center">
+  <img src="docs/demo-real-run.gif"
+       width="800"
+       alt="Four tests running at once, each on its own live desktop: a calculator, Firefox, an xterm window and a second Firefox page. Under the desktops, the timeline of every agent's steps drawn as a musical score. Sped up 3 times.">
+</p>
 
-### Clone Repository (with Dependencies)
+Type up to four tests, one per field, for example "Compute 42 × 37 in the calculator". A
+Claude agent (`claude-haiku-5-5` by default) carries out each one with screenshots, mouse
+and keyboard on its own Linux desktop, all at once in a single Docker container. Every
+desktop streams live to the browser.
 
-ClickTest uses git submodules to manage dependencies. Clone with `--recurse-submodules`:
+## Architecture
+
+```mermaid
+graph LR
+    UI[Web UI] -->|POST messages/stream<br/>SSE back| API
+    subgraph box["ClickTest container"]
+        API[FastAPI + AgentService<br/>MOCK_MODE: scripted runner] --> Run[AsyncAgentRunner<br/>computer-use loop]
+        API --> Pool[Display pool]
+        Pool --> Desk[Desktops :1 to :4]
+        Run -->|xdotool, scrot| Desk
+        Desk --> WS[websockify :6080]
+        API --> DB[(SQLite)]
+    end
+    Run -->|Messages API| Claude((Claude API))
+    WS -.->|noVNC, view only| UI
+```
+
+`POST /api/sessions/{id}/messages/stream` answers with Server-Sent Events. `AgentService`
+takes a desktop from the pool and starts a runner. The agent loop is the synchronous
+sampling loop from Anthropic's computer-use-demo, so `AsyncAgentRunner` runs it on a worker
+thread and passes events back through a queue. Sessions, messages and tool calls are stored
+in SQLite.
+
+A desktop is an Xvfb display with fluxbox and x11vnc. The pool gives each session one,
+created on its first run and kept for follow-ups until the session is deleted or, with the
+pool full, it is the least recently used idle one. One websockify serves all desktops; the
+browser picks one with a token.
+
+## What it does
+
+- Runs every filled field as a test, all at once
+- Gives each test its own desktop, at most `MAX_DISPLAYS` (4 by default)
+- Streams every step to the wall and the score as it happens
+- Enlarges a desktop to show its step log and take a follow-up on the same session and desktop
+- Stops runs on request (Stop all, or per desktop), on a dropped connection or after 300 s
+- Runs without an API key when `MOCK_MODE=true`, with scripted scenarios and no desktops
+
+<p align="center">
+  <img src="docs/demo-real-followup.gif"
+       width="800"
+       alt="Desktop 1 enlarged after the calculator test. The follow-up 'Now divide that result by 6 in the same calculator. Tell me what it shows.' is typed and sent; the agent clicks the divide, 6 and equals keys and the calculator shows 259. Real time.">
+</p>
+
+## Limits
+
+- The agent's final message is the result: there is no screenshot comparison and no
+  pass/fail verdict.
+- Isolation is per display, not per container. Agents have a shell, run as the backend's
+  Unix user and share the container's filesystem outside their home directories. The API
+  key is stripped from their environment, but this is hardening, not a security boundary:
+  use a key with a spend limit.
+- No authentication by default, so `docker compose` binds all ports to 127.0.0.1.
+  `API_ACCESS_KEY` enables an `X-API-Key` check, but the page does not send it, so only
+  direct API calls work then.
+- The page keeps no state: reloading clears the wall and closing it stops the agents.
+- A follow-up carries the earlier conversation as text only; the agent takes a new screenshot.
+- Real mode allows 20 starts a minute per client address.
+
+## Running locally
+
+Prerequisites: Docker with the compose plugin. Development needs
+[uv](https://docs.astral.sh/uv/) and Python 3.11 or newer.
 
 ```bash
-# Clone with submodules
-git clone --recurse-submodules https://github.com/yourusername/clicktest.git
-
-# Or if you already cloned without submodules:
+git clone --recurse-submodules https://codeberg.org/piotrkrzysztof/clicktest.git
 cd clicktest
-git submodule update --init --recursive
+MOCK_MODE=true docker compose up -d --build   # mock mode, no API key needed
 ```
 
-See [DEPENDENCIES.md](./DEPENDENCIES.md) for detailed information about
-external dependencies and how to update them.
+Open http://localhost:8080 and press Run: the fields are prefilled with four tests.
 
-## Getting Started
-
-### Using Docker (Recommended)
+### Real agents
 
 ```bash
-# Start the full ClickTest platform
-docker-compose up --build
-
-# ClickTest will be available at:
-# - API: http://localhost:8000
-# - API Docs: http://localhost:8000/docs
-# - Desktop viewer: http://localhost:8080 (VNC noVNC viewer)
+cp backend/.env.example backend/.env                  # then set ANTHROPIC_API_KEY in it
+docker compose --env-file backend/.env up -d --build  # compose does not read backend/.env by itself
 ```
 
-### Local Development
+Every real run is billed by Anthropic, and the real agent runs only in the container. The
+default model is `claude-haiku-5-5`; `ANTHROPIC_DEFAULT_MODEL` overrides it.
+
+### Published image
+
+The same image is on Docker Hub (`straightchlorine/clicktest`) and GHCR
+(`ghcr.io/straightchlorine/clicktest`):
 
 ```bash
-cd backend
-
-# Install dependencies
-pip install -r requirements.txt
-
-# Set API key
-export ANTHROPIC_API_KEY=sk-ant-...
-
-# Run backend
-python run.py
-
-# Run tests
-pytest tests/ -v
-
-# Check API docs
-open http://localhost:8000/docs
+docker run -d --shm-size 1g \
+  -p 127.0.0.1:8080:8080 -p 127.0.0.1:8000:8000 -p 127.0.0.1:6080:6080 \
+  -v clicktest-data:/home/computeruse/data \
+  -e ANTHROPIC_API_KEY=sk-ant-... \
+  straightchlorine/clicktest                     # or -e MOCK_MODE=true without a key
 ```
 
-## API Endpoints
-
-### Test Sessions
-```bash
-POST   /api/sessions                    # Create test session
-GET    /api/sessions                    # List all sessions
-GET    /api/sessions/{id}              # Get session details
-PATCH  /api/sessions/{id}              # Update session
-DELETE /api/sessions/{id}              # Delete session
-```
-
-### Test Execution
-```bash
-POST   /api/sessions/{id}/messages            # Queue test scenario
-GET    /api/sessions/{id}/messages            # Get test history
-POST   /api/sessions/{id}/messages/stream     # Stream test execution (SSE)
-```
-
-### Desktop Access
-```bash
-GET    /api/sessions/{id}/vnc                 # Get VNC display info for viewing
-```
-
-## Testing Parallel Execution
-
-ClickTest is designed for **true concurrent testing** - multiple app instances run simultaneously without blocking.
+### Development
 
 ```bash
 cd backend
-
-# Run all tests
-pytest tests/ -v
-
-# Run concurrent execution tests
-pytest tests/test_concurrent.py -v
-
-# Key test scenarios:
-# - test_concurrent_multiple_sessions - 2+ apps testing in parallel
-# - test_non_blocking_agent_execution - Confirms non-blocking behavior
-# - test_visual_regression_detection - Screenshot comparison
+uv sync --extra dev
+uv run pytest tests/ -q          # tests
+uv run ruff check app tests      # lint
+cd ..
+uv run --project backend pyright backend/app    # types
 ```
 
-## Project Structure
+## URLs
 
-```
-clicktest/
-├── backend/
-│   ├── app/
-│   │   ├── agents/      # AI agent orchestration + Claude integration
-│   │   ├── api/         # FastAPI endpoints (test sessions, execution)
-│   │   ├── models/      # SQLAlchemy DB models (sessions, test results)
-│   │   ├── schemas/     # Request/response schemas
-│   │   ├── services/    # Business logic (test management)
-│   │   ├── config.py    # Environment & settings
-│   │   ├── database.py  # Async database layer
-│   │   └── main.py      # FastAPI app
-│   ├── tests/           # 40+ unit, integration, concurrent tests
-│   ├── run.py           # Dev server entry point
-│   └── requirements.txt
-├── computer-use-demo/   # Anthropic's computer use integration
-├── frontend/            # Web UI for test management & viewing
-├── docker-compose.yml   # Full stack orchestration
-└── run-docker.sh        # Helper script
-```
+Web UI http://localhost:8080; API http://localhost:8000 (every route with its schema at
+`/docs`); desktops http://localhost:6080 (one per session, embedded by the UI).
 
-## How ClickTest Works
+## Attributions
 
-1. **Define Test Scenario** - Describe the test workflow (click buttons, enter text, navigate)
-2. **Agent Takes Over** - AI reads your description and navigates the app automatically
-3. **Capture Evidence** - Screenshots taken at each step, stored with timestamps
-4. **Visual Comparison** - New screenshots compared against baseline for regressions
-5. **Generate Report** - Detailed test results with visual diffs, pass/fail status
-
-## Configuration
-
-```bash
-# Required
-ANTHROPIC_API_KEY=sk-ant-...                              # Claude API key
-
-# Optional
-DEBUG=false                                              # Enable debug logging
-DATABASE_URL=sqlite+aiosqlite:///clicktest.db            # Database connection
-API_PORT=8000                                            # Backend API port
-WIDTH=1920                                               # Desktop width
-HEIGHT=1080                                              # Desktop height
-ANTHROPIC_DEFAULT_MODEL=claude-opus-4-5-20251101         # Model selection (see docs/MODEL_OPTIONS.md)
-```
-
-## Real-time Test Execution
-
-```bash
-# Stream test execution as it happens
-curl -X POST http://localhost:8000/api/sessions/{id}/messages/stream \
-  -H "Content-Type: application/json" \
-  -d '{"content": "Open calculator app and test 2+2"}' \
-  --no-buffer
-
-# Real-time events:
-# data: {"type": "message_started", ...}       # Test starting
-# data: {"type": "tool_use", "data": {"name": "screenshot"}}  # Taking screenshot
-# data: {"type": "tool_result", ...}           # Result captured
-# data: {"type": "text", "data": {"text": "..."}}  # Test commentary
-# data: {"type": "message_completed", ...}     # Test finished
-```
-
-## CI/CD Ready
-
-Pretty simple GitHub actions workflows - helpful nevertheless - especially the coverage.
-
-```bash
-# Type check
-pyright app/
-
-# Format check
-ruff format --check app/ tests/
-
-# Lint
-ruff check app/ tests/
-
-# Test coverage (81%)
-pytest tests/ --cov=app --cov-report=term-missing
-```
-
-## Development Roadmap
-
-See **[IMPLEMENTATION_PLAN.md](./IMPLEMENTATION_PLAN.md)** for detailed development roadmap including:
-- MVP scope and success criteria
-- Technical architecture decisions
-
-## Attribution
-
-ClickTest builds on [Anthropic's Computer Use Demo](https://github.com/anthropics/claude-quickstarts) for desktop automation capabilities. Gratefully acknowledged are:
-- The original computer-use-demo for agent orchestration patterns
-- Claude Opus for visual reasoning and action planning
-- The open source testing community for best practices
+ClickTest builds on Anthropic's computer-use-demo from
+[claude-quickstarts](https://github.com/anthropics/claude-quickstarts) (MIT), vendored as
+a git submodule at `vendor/claude-quickstarts` and imported through
+`backend/app/agents/vendor_compat.py`. The desktop viewer uses noVNC. The interface is set
+in Public Sans (copyright 2015 The Public Sans Project Authors), under the SIL Open Font
+License 1.1; the license text is in `frontend/fonts/OFL.txt`.
 
 ## License
 
-This project is licensed under MIT. See [LICENSE](./LICENSE) for details.
+MIT License. See [LICENSE](LICENSE) for details.
 
-The computer-use-demo directory is part of Anthropic's claude-quickstarts and follows its respective licensing.
+---
+
+<div align="center">
+
+To the only God, be honour and glory for ever and ever.
+
+</div>
