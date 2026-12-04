@@ -42,10 +42,12 @@ RUN printf '%s\n' \
     'XCalc*ti.bevel.screen.LCD.font: -misc-fixed-bold-r-normal--18-120-100-100-c-90-iso8859-1' \
     >> /etc/X11/app-defaults/XCalc
 
-# Backend dependencies, pinned by the committed lockfile
+# Backend dependencies, pinned by the committed lockfile.
+# --locked (not --frozen): a lockfile that no longer matches pyproject.toml must
+# fail the build instead of quietly exporting the old pins.
 COPY backend/pyproject.toml backend/uv.lock /tmp/backend/
 RUN python -m pip install --no-cache-dir uv && \
-    uv export --project /tmp/backend --frozen --no-dev --no-emit-project --no-hashes \
+    uv export --project /tmp/backend --locked --no-dev --no-emit-project --no-hashes \
         -o /tmp/requirements.txt && \
     python -m pip install --no-cache-dir -r /tmp/requirements.txt && \
     rm -rf $HOME/.cache
