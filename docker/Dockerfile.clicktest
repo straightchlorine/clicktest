@@ -31,6 +31,17 @@ RUN apt-get update && apt-get install -y \
     x11-apps \
     && apt-get clean && rm -rf /var/lib/apt/lists/*
 
+# xcalc's default keys are 40x26 px with an 8x13 font. Larger keys and a bold 18 px font make
+# the keypad readable in the UI and the recordings. (They do not stop agents pressing the
+# wrong key by themselves; the zoom rule in the agent's prompt does.)
+RUN printf '%s\n' \
+    'XCalc*ti.Command.font: -misc-fixed-bold-r-normal--18-120-100-100-c-90-iso8859-1' \
+    'XCalc*ti.Command.width: 64' \
+    'XCalc*ti.Command.height: 40' \
+    'XCalc*ti.bevel.screen.LCD.width: 300' \
+    'XCalc*ti.bevel.screen.LCD.font: -misc-fixed-bold-r-normal--18-120-100-100-c-90-iso8859-1' \
+    >> /etc/X11/app-defaults/XCalc
+
 # Backend dependencies, pinned by the committed lockfile
 COPY backend/pyproject.toml backend/uv.lock /tmp/backend/
 RUN python -m pip install --no-cache-dir uv && \
@@ -41,7 +52,7 @@ RUN python -m pip install --no-cache-dir uv && \
 
 COPY vendor/claude-quickstarts/computer-use-demo/computer_use_demo/ $HOME/computer_use_demo/
 COPY backend/app/ $HOME/backend/app/
-COPY frontend/index.html $HOME/frontend/index.html
+COPY frontend/ $HOME/frontend/
 COPY docker/entrypoint.clicktest.sh /app/entrypoint.sh
 
 # Chrome-free desktop viewer: websockify serves it next to noVNC's modules.

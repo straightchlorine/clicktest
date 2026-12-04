@@ -355,6 +355,7 @@ class FakePool:
 
 class FakeRunner:
     configs: list[AgentRunConfig] = []
+    messages: Any = None
 
     def __init__(self, config: AgentRunConfig, mode: str = "ok") -> None:
         self.config = config
@@ -367,6 +368,7 @@ class FakeRunner:
         self.cancelled = True
 
     async def run(self, messages: Any):
+        FakeRunner.messages = messages
         if self.mode == "error":
             yield AgentEvent(type="error", data={"error": "boom"})
         elif self.mode == "cancel":
@@ -606,3 +608,35 @@ async def test_api_callback_without_error_emits_nothing(monkeypatch: pytest.Monk
         ).run([])
     ]
     assert events == []
+
+
+@pytest.mark.anyio
+async def test_follow_up_tells_the_agent_its_earlier_tool_calls_happened(
+    test_db: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Only a follow-up carries the note; a first run has no earlier turns to explain."""
+    from app.agents import AgentService
+    from app.agents.agent import FOLLOW_UP_NOTE
+
+    session, _ = await _run(test_db, monkeypatch, FakePool(), "ok")
+    assert FakeRunner.configs[0].system_prompt_suffix == ""
+
+    _ = [e async for e in AgentService(test_db).run_agent(session.id, "and again")]
+    assert FakeRunner.configs[1].system_prompt_suffix == FOLLOW_UP_NOTE
+
+
+@pytest.mark.anyio
+async def test_desktop_note_goes_to_the_agent_but_is_not_stored(
+    test_db: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from app.agents.agent import DESKTOP_NOTE
+    from app.models.message import Message
+    from sqlalchemy import select
+
+    session, _ = await _run(test_db, monkeypatch, FakePool(), "ok")
+
+    assert FakeRunner.messages[-1] == {"role": "user", "content": f"go\n\n{DESKTOP_NOTE}"}
+    stored = await test_db.scalars(
+        select(Message.content).where(Message.session_id == session.id, Message.role == "user")
+    )
+    assert list(stored) == ["go"]

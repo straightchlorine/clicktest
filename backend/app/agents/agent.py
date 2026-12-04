@@ -31,6 +31,24 @@ class MissingApiKeyError(Exception):
     """Real mode was started without ANTHROPIC_API_KEY."""
 
 
+# Follow-ups replay earlier turns as text only. Without this note the model reads its own
+# earlier answer, sees no tool calls behind it, and "corrects" it as something it never did.
+FOLLOW_UP_NOTE = (
+    "Earlier turns of this conversation show only the text. Your tool calls and screenshots "
+    "from those turns were carried out on this same desktop and are simply not shown, so do "
+    "not retract or apologise for earlier answers. Take a screenshot to see the current state."
+)
+
+
+# Sent with every test, after the user's words, and not stored. Clicking a keypad from the
+# full screenshot, the agent presses the wrong key in most runs (7 for 4, 21 for 12) and
+# starts over. The same rule in the system prompt was ignored (1 run in 8 zoomed).
+DESKTOP_NOTE = (
+    "(Desktop note: before the first click on a keypad or another grid of small targets, "
+    "use the zoom action on that area and read each target's position from the zoomed image.)"
+)
+
+
 class AgentService:
     """Service for managing Computer Use agent execution."""
 
@@ -91,10 +109,11 @@ class AgentService:
             session = result.scalar_one()
 
             api_messages = self._build_message_history(session)
+            history = bool(api_messages)
             api_messages.append(
                 cast(
                     BetaMessageParam,
-                    {"role": "user", "content": user_message},
+                    {"role": "user", "content": f"{user_message}\n\n{DESKTOP_NOTE}"},
                 )
             )
 
@@ -119,7 +138,9 @@ class AgentService:
                     model=self.model,
                     api_key=self.api_key or "",
                     tool_version=tool_version,
-                    system_prompt_suffix=custom_system_prompt,
+                    system_prompt_suffix=" ".join(
+                        filter(None, [custom_system_prompt, FOLLOW_UP_NOTE if history else ""])
+                    ),
                     session_id=session_id,
                     display_num=display.num if display else None,
                     display_home=display.home if display else None,
