@@ -2,7 +2,10 @@
 
 <div align="center">
 
-[Codeberg](https://codeberg.org/piotrkrzysztof/clicktest)
+[Codeberg](https://codeberg.org/piotrkrzysztof/clicktest) &middot; [GitHub mirror](https://github.com/straightchlorine/clicktest)
+
+[![Docker Pulls](https://img.shields.io/docker/pulls/straightchlorine/clicktest.svg)](https://hub.docker.com/r/straightchlorine/clicktest)
+[![ghcr.io](https://img.shields.io/badge/ghcr.io-latest-blue?logo=github)](https://github.com/straightchlorine/clicktest/pkgs/container/clicktest)
 
 GUI tests written in plain language, each carried out by a Claude agent on a virtual desktop of its own.
 
