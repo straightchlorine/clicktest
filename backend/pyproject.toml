@@ -1,6 +1,6 @@
 [project]
 name = "clicktest-backend"
-version = "0.1.0"
+version = "0.1.1"
 description = "FastAPI backend for ClickTest: Claude computer-use agent sessions on a virtual desktop"
 requires-python = ">=3.11"
 authors = [
@@ -32,8 +32,8 @@ dev = [
 ]
 
 [tool.pytest.ini_options]
-# Pin AnyIO to asyncio (see conftest.anyio_backend) and register the marker so
-# the suite doesn't implicitly depend on trio being absent.
+# Pin AnyIO to asyncio (see conftest.anyio_backend).
+# Register the marker so the suite doesn't implicitly depend on trio being absent.
 markers = [
     "anyio: run the test under the AnyIO pytest plugin (asyncio backend).",
 ]
